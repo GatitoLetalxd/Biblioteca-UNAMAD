@@ -180,7 +180,7 @@ fun RegistroLibroDialog(
                 OutlinedTextField(
                     value = isbn,
                     onValueChange = { isbn = it },
-                    label = { Text("Código ISBN / Código de Barras") },
+                    label = { Text("Código ISBN") },
                     modifier = Modifier.fillMaxWidth(),
                     singleLine = true
                 )
@@ -291,7 +291,7 @@ fun RegistroLibroDialog(
                 },
                 colors = ButtonDefaults.buttonColors(
                     containerColor = MaterialTheme.colorScheme.primary,
-                    contentColor = Color.White
+                    contentColor = MaterialTheme.colorScheme.onPrimary
                 )
             ) {
                 Text("Guardar")
@@ -423,7 +423,7 @@ fun NuevoPrestamoDialog(
                             codigoLector = it
                             errorCodigo = it.isBlank()
                         },
-                        label = { Text("Código / DNI *") },
+                        label = { Text("Código Universitario *") },
                         isError = errorCodigo,
                         modifier = Modifier.weight(1f),
                         singleLine = true
@@ -458,7 +458,7 @@ fun NuevoPrestamoDialog(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    listOf(3, 7, 14, 21).forEach { dias ->
+                    listOf(3, 7, 14).forEach { dias ->
                         FilterChip(
                             selected = diasPrestamo == dias,
                             onClick = { diasPrestamo = dias },
@@ -504,7 +504,7 @@ fun NuevoPrestamoDialog(
                 enabled = libroSeleccionado != null,
                 colors = ButtonDefaults.buttonColors(
                     containerColor = MaterialTheme.colorScheme.primary,
-                    contentColor = Color.White
+                    contentColor = MaterialTheme.colorScheme.onPrimary
                 )
             ) {
                 Text("Confirmar Préstamo")
@@ -1172,11 +1172,15 @@ fun DigitalViewerDialog(
                                             displayZoomControls = false
                                         }
                                         webViewClient = object : WebViewClient() {}
+                                        tag = googleDocsViewerUrl
                                         loadUrl(googleDocsViewerUrl)
                                     }
                                 },
                                 update = { webView ->
-                                    webView.loadUrl(googleDocsViewerUrl)
+                                    if (webView.tag != googleDocsViewerUrl) {
+                                        webView.tag = googleDocsViewerUrl
+                                        webView.loadUrl(googleDocsViewerUrl)
+                                    }
                                 },
                                 modifier = Modifier.fillMaxSize()
                             )
@@ -1204,7 +1208,7 @@ fun DigitalViewerDialog(
                             onClick = { mostrarVisorCompleto = false },
                             colors = ButtonDefaults.buttonColors(
                                 containerColor = MaterialTheme.colorScheme.primary,
-                                contentColor = Color.White
+                                contentColor = MaterialTheme.colorScheme.onPrimary
                             ),
                             shape = RoundedCornerShape(10.dp),
                             modifier = Modifier.weight(1f)
@@ -1424,7 +1428,7 @@ fun DigitalViewerDialog(
                             shape = RoundedCornerShape(10.dp),
                             colors = ButtonDefaults.buttonColors(
                                 containerColor = MaterialTheme.colorScheme.primary,
-                                contentColor = Color.White
+                                contentColor = MaterialTheme.colorScheme.onPrimary
                             )
                         ) {
                             Icon(imageVector = Icons.Default.Language, contentDescription = null, modifier = Modifier.size(16.dp))

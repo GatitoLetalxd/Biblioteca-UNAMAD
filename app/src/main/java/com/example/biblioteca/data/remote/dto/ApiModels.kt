@@ -79,6 +79,20 @@ data class LibroRemoteDto(
     @SerializedName("year") val year: String? = null
 )
 
+data class CrearLibroManualRequest(
+    @SerializedName("titulo") val titulo: String,
+    @SerializedName("autor") val autor: String,
+    @SerializedName("categoria") val categoria: String,
+    @SerializedName("isbn") val isbn: String,
+    @SerializedName("formato") val formato: String,
+    @SerializedName("ejemplaresTotales") val ejemplaresTotales: Int,
+    @SerializedName("ejemplaresDisponibles") val ejemplaresDisponibles: Int,
+    @SerializedName("ubicacion") val ubicacion: String,
+    @SerializedName("archivoUrl") val archivoUrl: String? = null,
+    @SerializedName("portadaUrl") val portadaUrl: String? = null,
+    @SerializedName("resumen") val resumen: String? = null
+)
+
 // ---------------------------------------------------------------------
 // SOLICITUDES DE PRÉSTAMO
 // ---------------------------------------------------------------------
@@ -188,6 +202,12 @@ data class SolvenciaRemoteData(
 
 data class CondonarRequest(
     @SerializedName("motivo") val motivo: String
+)
+
+data class MultasListResponse(
+    @SerializedName("totalRegistros") val totalRegistros: Int,
+    @SerializedName("totalMonto") val totalMonto: Double,
+    @SerializedName("multas") val multas: List<MultaRemoteDto>
 )
 
 // ---------------------------------------------------------------------

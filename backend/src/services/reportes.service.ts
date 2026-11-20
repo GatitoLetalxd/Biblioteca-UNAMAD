@@ -27,12 +27,17 @@ export class ReportesService {
         where: { formato: { in: [FormatoLibro.DIGITAL, FormatoLibro.HIBRIDO] } }
       }),
       prisma.prestamo.count({
-        where: { estado: EstadoPrestamo.ACTIVO }
+        where: { estado: { in: [EstadoPrestamo.ACTIVO, EstadoPrestamo.VENCIDO] } }
       }),
       prisma.prestamo.count({
         where: {
-          estado: EstadoPrestamo.ACTIVO,
-          fechaDevolucionEstimada: { lt: now }
+          OR: [
+            { estado: EstadoPrestamo.VENCIDO },
+            {
+              estado: EstadoPrestamo.ACTIVO,
+              fechaDevolucionEstimada: { lt: now }
+            }
+          ]
         }
       }),
       prisma.prestamo.count({
@@ -62,7 +67,7 @@ export class ReportesService {
       prestamos: {
         activos: prestamosActivos,
         vencidos: prestamosVencidos,
-        alDia: prestamosActivos - prestamosVencidos,
+        alDia: Math.max(0, prestamosActivos - prestamosVencidos),
         historicoDevueltos: totalDevueltos
       },
       solicitudesPendientes,
@@ -97,7 +102,7 @@ export class ReportesService {
         }
       }),
       prisma.prestamo.findMany({
-        where: { estado: EstadoPrestamo.ACTIVO },
+        where: { estado: { in: [EstadoPrestamo.ACTIVO, EstadoPrestamo.VENCIDO] } },
         select: {
           id: true,
           libroId: true,
@@ -106,7 +111,8 @@ export class ReportesService {
           carreraOArea: true,
           telefonoLector: true,
           fechaPrestamo: true,
-          fechaDevolucionEstimada: true
+          fechaDevolucionEstimada: true,
+          estado: true
         }
       })
     ]);
@@ -122,7 +128,7 @@ export class ReportesService {
           telefono: p.telefonoLector,
           fechaPrestamo: p.fechaPrestamo,
           fechaDevolucionEstimada: p.fechaDevolucionEstimada,
-          esVencido: now > p.fechaDevolucionEstimada
+          esVencido: p.estado === EstadoPrestamo.VENCIDO || now > p.fechaDevolucionEstimada
         }));
 
       return {
@@ -146,7 +152,7 @@ export class ReportesService {
         autorLibro: libroAsoc?.autor || 'Desconocido',
         fechaPrestamo: p.fechaPrestamo,
         fechaDevolucionEstimada: p.fechaDevolucionEstimada,
-        esVencido: now > p.fechaDevolucionEstimada
+        esVencido: p.estado === EstadoPrestamo.VENCIDO || now > p.fechaDevolucionEstimada
       };
     });
 

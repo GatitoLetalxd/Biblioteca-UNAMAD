@@ -28,8 +28,13 @@ export class PrestamosService {
 
     if (estado) {
       if (estado === EstadoPrestamo.VENCIDO) {
-        where.estado = EstadoPrestamo.ACTIVO;
-        where.fechaDevolucionEstimada = { lt: now };
+        where.OR = [
+          { estado: EstadoPrestamo.VENCIDO },
+          {
+            estado: EstadoPrestamo.ACTIVO,
+            fechaDevolucionEstimada: { lt: now }
+          }
+        ];
       } else {
         where.estado = estado;
       }
@@ -247,30 +252,51 @@ export class PrestamosService {
       let multaGenerada = null;
       let mensaje = 'Devolución registrada con éxito. Ejemplar reincorporado a estantería.';
 
-      // 3. Generar multa automática si hubo retraso en la entrega
+      // 3. Generar multa automática si hubo retraso en la entrega (evitando duplicados por prestamoId)
       if (isOverdue) {
         const diffMillis = now.getTime() - prestamo.fechaDevolucionEstimada.getTime();
         const dayMillis = 24 * 60 * 60 * 1000;
         const diasRetraso = Math.max(1, Math.floor(diffMillis / dayMillis));
         const montoTotal = parseFloat((diasRetraso * env.TARIFA_MORA_POR_DIA).toFixed(2));
 
-        multaGenerada = await tx.multa.create({
-          data: {
-            prestamoId: prestamo.id,
-            usuarioId: prestamo.usuarioId,
-            libroId: prestamo.libroId,
-            codigoEstudiante: prestamo.codigoLector,
-            nombreEstudiante: prestamo.nombreLector,
-            tituloLibro: prestamo.libro.titulo,
-            diasRetraso,
-            montoTotal,
-            estado: EstadoMulta.PENDIENTE,
-            fechaGeneracion: now,
-            observaciones: `Generada automáticamente por ${diasRetraso} día(s) de retraso en devolución física.`
-          }
+        const multaExistente = await tx.multa.findFirst({
+          where: { prestamoId: prestamo.id }
         });
 
-        mensaje = `Devolución con ${diasRetraso} día(s) de mora. Se generó multa por S/. ${montoTotal.toFixed(2)}.`;
+        if (multaExistente) {
+          if (multaExistente.estado === EstadoMulta.PENDIENTE && diasRetraso > multaExistente.diasRetraso) {
+            multaGenerada = await tx.multa.update({
+              where: { id: multaExistente.id },
+              data: {
+                diasRetraso,
+                montoTotal,
+                observaciones: `Actualizada automáticamente a ${diasRetraso} día(s) de retraso al registrar devolución.`
+              }
+            });
+            mensaje = `Devolución con ${diasRetraso} día(s) de mora. Multa actualizada a S/. ${montoTotal.toFixed(2)}.`;
+          } else {
+            multaGenerada = multaExistente;
+            mensaje = `Devolución registrada con mora previa asociada (S/. ${Number(multaExistente.montoTotal).toFixed(2)}).`;
+          }
+        } else {
+          multaGenerada = await tx.multa.create({
+            data: {
+              prestamoId: prestamo.id,
+              usuarioId: prestamo.usuarioId,
+              libroId: prestamo.libroId,
+              codigoEstudiante: prestamo.codigoLector,
+              nombreEstudiante: prestamo.nombreLector,
+              tituloLibro: prestamo.libro.titulo,
+              diasRetraso,
+              montoTotal,
+              estado: EstadoMulta.PENDIENTE,
+              fechaGeneracion: now,
+              observaciones: `Generada automáticamente por ${diasRetraso} día(s) de retraso en devolución física.`
+            }
+          });
+
+          mensaje = `Devolución con ${diasRetraso} día(s) de mora. Se generó multa por S/. ${montoTotal.toFixed(2)}.`;
+        }
       }
 
       return {

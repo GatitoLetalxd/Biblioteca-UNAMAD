@@ -50,6 +50,8 @@ import com.example.biblioteca.model.Multa
 import com.example.biblioteca.ui.theme.AmberAccent
 import com.example.biblioteca.ui.theme.StatusAvailableBg
 import com.example.biblioteca.ui.theme.StatusAvailableText
+import com.example.biblioteca.ui.theme.StatusLoanBg
+import com.example.biblioteca.ui.theme.StatusLoanText
 import com.example.biblioteca.ui.theme.StatusOutBg
 import com.example.biblioteca.ui.theme.StatusOutText
 import com.example.biblioteca.ui.viewmodel.BibliotecaViewModel
@@ -93,11 +95,11 @@ fun GestionMultasDialog(
             ) {
                 // Banner Resumen de recaudación pendiente
                 Surface(
-                    color = Color(0xFFFEF3C7),
+                    color = StatusLoanBg,
                     shape = RoundedCornerShape(12.dp),
                     modifier = Modifier
                         .fillMaxWidth()
-                        .border(1.dp, Color(0xFFFDE68A), RoundedCornerShape(12.dp))
+                        .border(1.dp, StatusLoanText.copy(alpha = 0.35f), RoundedCornerShape(12.dp))
                 ) {
                     Row(
                         modifier = Modifier.padding(12.dp),
@@ -108,23 +110,23 @@ fun GestionMultasDialog(
                             Text(
                                 text = "Monto Total por Cobrar",
                                 fontSize = 11.sp,
-                                color = Color(0xFF92400E)
+                                color = StatusLoanText
                             )
                             Text(
                                 text = "S/. ${String.format(Locale.US, "%.2f", multasUiState.totalMontoPendiente)}",
                                 fontSize = 20.sp,
                                 fontWeight = FontWeight.Black,
-                                color = Color(0xFFB45309)
+                                color = StatusLoanText
                             )
                         }
 
                         Surface(
                             shape = RoundedCornerShape(50),
-                            color = Color(0xFFF59E0B)
+                            color = MaterialTheme.colorScheme.primary
                         ) {
                             Text(
                                 text = "${multasUiState.multasPendientes.size} pendiente(s)",
-                                color = Color.White,
+                                color = MaterialTheme.colorScheme.onPrimary,
                                 fontSize = 11.sp,
                                 fontWeight = FontWeight.Bold,
                                 modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
@@ -250,7 +252,7 @@ fun MultaCard(
             .border(
                 width = 1.dp,
                 color = when (multa.estado) {
-                    EstadoMulta.PENDIENTE -> Color(0xFFFCA5A5)
+                    EstadoMulta.PENDIENTE -> MaterialTheme.colorScheme.error.copy(alpha = 0.5f)
                     EstadoMulta.PAGADA -> Color(0xFF10B981).copy(alpha = 0.4f)
                     EstadoMulta.CONDONADA -> MaterialTheme.colorScheme.outline.copy(alpha = 0.3f)
                 },
@@ -277,7 +279,7 @@ fun MultaCard(
                     text = "S/. ${String.format(Locale.US, "%.2f", multa.montoTotal)}",
                     fontSize = 15.sp,
                     fontWeight = FontWeight.Black,
-                    color = if (isPendiente) Color(0xFFDC2626) else MaterialTheme.colorScheme.primary
+                    color = if (isPendiente) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary
                 )
             }
 
@@ -298,7 +300,7 @@ fun MultaCard(
                     text = "Días de mora: ${multa.diasRetraso} día(s)",
                     fontSize = 11.sp,
                     fontWeight = FontWeight.Bold,
-                    color = Color(0xFFB45309)
+                    color = StatusLoanText
                 )
 
                 Surface(

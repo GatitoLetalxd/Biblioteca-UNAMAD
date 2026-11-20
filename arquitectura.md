@@ -3,7 +3,7 @@
 
 **Institución:** Universidad Nacional Amazónica de Madre de Dios (UNAMAD)  
 **Proyecto:** Aplicación Móvil de Biblioteca Universitaria y Repositorio Digital  
-**Versión del Sistema:** 2.0.0 (Producción / Room Database v4)  
+**Versión del Sistema:** 2.5.0 (Producción / Room Database v6)  
 **Patrón Arquitectónico:** Clean Architecture + MVVM + Unidirectional Data Flow (UDF)  
 
 ---
@@ -28,7 +28,7 @@ La aplicación móvil de la Biblioteca UNAMAD está diseñada siguiendo los prin
 ┌─────────────────────────────────┴────────────────────────────────┐
 │                      CAPA DE DATOS (Data)                        │
 │   BibliotecaRepository (SSOT) + SessionManager (SharedPreferences)│
-│            Room Database v4 (DAOs + Entities SQLite)             │
+│            Room Database v6 (DAOs + Entities SQLite)             │
 └──────────────────────────────────────────────────────────────────┘
 ```
 
@@ -49,28 +49,24 @@ El estado de la aplicación fluye en un solo sentido:
 
 ## 2. Capa de Datos (Data Layer)
 
-### 2.1. Persistencia Relacional con Room Database v4
-La base de datos local `biblioteca_database` utiliza **Room 2.7.2** con compilador **KSP**.
+### 2.1. Persistencia Relacional con Room Database v6
+La base de datos local `biblioteca_unamad_db` utiliza **Room 2.7.2** con compilador **KSP**.
 
 #### Entidades SQLite:
-1. **`usuarios` (`UsuarioEntity`):** Contiene la información de autenticación institucional y segregación por roles (`ESTUDIANTE` y `BIBLIOTECARIO`). El campo `codigo` posee índice único (`unique = true`).
+1. **`usuarios` (`UsuarioEntity`):** Contiene la información de autenticación institucional (contraseñas cacheadas con hash `SHA-256` con salt en local y `bcrypt` en servidor) y segregación por roles (`ESTUDIANTE`, `BIBLIOTECARIO`, `ADMIN`). El campo `codigo` posee índice único (`unique = true`).
 2. **`libros` (`LibroEntity`):** Catálogo bibliográfico. Incluye control de ejemplares totales (`ejemplaresTotales`) y en estante (`ejemplaresDisponibles`), ubicación física y formatos (`FISICO`, `DIGITAL`, `HIBRIDO`).
-3. **`solicitudes_prestamo` (`SolicitudPrestamoEntity`):** Solicitudes de préstamos físicos con llaves foráneas indexadas hacia `usuarios(id)` y `libros(id)`, registrando plazo solicitado, estado y motivo de rechazo dictaminado.
+3. **`solicitudes_prestamo` (`SolicitudPrestamoEntity`):** Solicitudes de préstamos físicos con llaves foráneas indexadas hacia `libros(id)`, registrando plazo solicitado, estado y motivo de rechazo dictaminado.
 4. **`prestamos` (`PrestamoEntity`):** Préstamos físicos activos y devueltos. Llave foránea hacia `libros(id)`. Incluye fechas UNIX en milisegundos para cálculo de retraso.
-5. **`multas` (`MultaEntity`):** Registro de penalizaciones por mora. Llaves foráneas hacia `prestamos(id)` y `usuarios(id)`. Registra días de atraso, importe en soles, fecha de cobro y observaciones de condonación.
+5. **`multas` (`MultaEntity`):** Registro de penalizaciones por mora. Llave foránea hacia `prestamos(id)`. Registra días de atraso, importe en soles, fecha de cobro y observaciones de condonación.
 
 ### 2.2. Estrategia de Migraciones de Base de Datos
-- **Versión 1 ➔ 2 (`MIGRATION_1_2`):** Incorporación de la tabla `usuarios` y columna `usuarioId` en préstamos.
-- **Versión 2 ➔ 3 (`MIGRATION_2_3`):** Creación de la tabla `solicitudes_prestamo` con estados y motivos de dictamen.
-- **Versión 3 ➔ 4 (`MIGRATION_3_4`):** Creación de la tabla `multas` con campos de mora, cobro y condonación administrativa.
+- **Evolución de esquema (`v1 → v6`):** La caché local `biblioteca_unamad_db` utiliza `fallbackToDestructiveMigration(dropAllTables = true)` respaldada por sincronización directa con PostgreSQL (fuente maestra en producción) y re-siembra automática mediante `RoomDatabase.Callback.onCreate` / `populateInitialData`.
 
 ### 2.3. Seeding Inicial (`populateInitialData`)
-Al inicializar o recargar la base de datos, se ejecutan de manera transaccional:
-- 3 cuentas de usuario institucionales (1 bibliotecario y 2 estudiantes).
-- Los **7 libros oficiales de la UNAMAD** con portadas WebP locales vinculadas.
-- Préstamos de prueba (Jhordy con préstamo al día, Lucía con préstamo vencido de 2 días).
-- Solicitudes iniciales (1 aprobada y 1 pendiente).
-- Multa inicial de prueba por retraso en devolución.
+Al inicializar o recargar la base de datos de respaldo offline, se ejecutan de manera idempotente:
+- 4 cuentas de usuario institucionales (`ADMIN-01`, `BIBLIO-01`, `20230451`, `20220120`) con contraseñas protegidas por hash SHA-256.
+- Los **7 libros oficiales de respaldo** (`IDs 101..107`) con portadas WebP locales vinculadas y enlaces reales al repositorio de PDFs.
+- Préstamos iniciales de demostración (`id = 1, 2`), solicitudes (`id = 1, 2`) y multa inicial por mora (`id = 1`, 2 días de retraso).
 
 ---
 

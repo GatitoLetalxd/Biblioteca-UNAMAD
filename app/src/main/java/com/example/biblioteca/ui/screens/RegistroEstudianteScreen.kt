@@ -347,7 +347,7 @@ fun RegistroEstudianteScreen(
                     ) {
                         if (state.isLoading) {
                             CircularProgressIndicator(
-                                color = Color.White,
+                                color = MaterialTheme.colorScheme.onPrimary,
                                 modifier = Modifier.size(20.dp),
                                 strokeWidth = 2.dp
                             )

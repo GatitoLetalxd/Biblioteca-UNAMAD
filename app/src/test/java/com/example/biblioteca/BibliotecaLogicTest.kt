@@ -2,6 +2,9 @@ package com.example.biblioteca
 
 import com.example.biblioteca.data.local.entity.LibroEntity
 import com.example.biblioteca.data.local.entity.PrestamoEntity
+import com.example.biblioteca.data.repository.BibliotecaRepository
+import com.example.biblioteca.util.PasswordHasher
+import com.example.biblioteca.util.PdfUrlResolver
 import com.example.biblioteca.model.BibliotecaStats
 import com.example.biblioteca.model.EstadoPrestamo
 import com.example.biblioteca.model.FormatoLibro
@@ -147,5 +150,35 @@ class BibliotecaLogicTest {
 
         assertEquals(1, filtrados.size)
         assertEquals("Ecosistemas Amazónicos", filtrados.first().titulo)
+    }
+
+    @Test
+    fun testPasswordHasherHashAndVerify() {
+        val hashed = PasswordHasher.hash("alumno123")
+        assertTrue(hashed.startsWith("sha256:"))
+        assertFalse(hashed == "alumno123")
+        assertTrue(PasswordHasher.verify("alumno123", hashed))
+        assertFalse(PasswordHasher.verify("incorrecta", hashed))
+        assertTrue(PasswordHasher.verify("legacy", "legacy"))
+        assertFalse(PasswordHasher.verify("x", ""))
+    }
+
+    @Test
+    fun testPdfUrlResolverSaneamiento() {
+        assertEquals(
+            "https://biblioteca.moondev.online/storage/libros/test.pdf",
+            PdfUrlResolver.resolverUrlPdf("/storage/libros/test.pdf")
+        )
+        assertEquals(
+            "https://biblioteca.moondev.online/storage/libros/77_ing_Patrones_de_diseo.pdf",
+            PdfUrlResolver.resolverUrlPdf("01_lit_Prohibido_Enamorarse.pdf", "Ingeniería de Sistemas", "")
+        )
+    }
+
+    @Test
+    fun testResolverPortadaLocal() {
+        assertEquals("portada_pressman", BibliotecaRepository.resolverPortadaLocal("978-607-15-0314-5", "Ingeniería de Software"))
+        assertEquals("portada_marquez", BibliotecaRepository.resolverPortadaLocal("", "Cien Años de Soledad"))
+        assertEquals("", BibliotecaRepository.resolverPortadaLocal("978-UNA-0001", "Prohibido Enamorarse"))
     }
 }

@@ -58,6 +58,8 @@ import com.example.biblioteca.model.SolicitudPrestamo
 import com.example.biblioteca.ui.theme.AmberAccent
 import com.example.biblioteca.ui.theme.StatusAvailableBg
 import com.example.biblioteca.ui.theme.StatusAvailableText
+import com.example.biblioteca.ui.theme.StatusLoanBg
+import com.example.biblioteca.ui.theme.StatusLoanText
 import com.example.biblioteca.ui.theme.StatusOutBg
 import com.example.biblioteca.ui.theme.StatusOutText
 
@@ -241,7 +243,7 @@ fun SolicitudLibrarianCard(
                 Surface(
                     shape = RoundedCornerShape(50),
                     color = when (solicitud.estado) {
-                        EstadoSolicitud.PENDIENTE -> Color(0xFFFEF3C7)
+                        EstadoSolicitud.PENDIENTE -> StatusLoanBg
                         EstadoSolicitud.APROBADA -> StatusAvailableBg
                         EstadoSolicitud.RECHAZADA -> StatusOutBg
                         EstadoSolicitud.CANCELADA -> MaterialTheme.colorScheme.surface
@@ -252,7 +254,7 @@ fun SolicitudLibrarianCard(
                         fontSize = 11.sp,
                         fontWeight = FontWeight.Bold,
                         color = when (solicitud.estado) {
-                            EstadoSolicitud.PENDIENTE -> Color(0xFFB45309)
+                            EstadoSolicitud.PENDIENTE -> StatusLoanText
                             EstadoSolicitud.APROBADA -> StatusAvailableText
                             EstadoSolicitud.RECHAZADA -> StatusOutText
                             EstadoSolicitud.CANCELADA -> MaterialTheme.colorScheme.onSurfaceVariant
@@ -342,7 +344,7 @@ fun SolicitudLibrarianCard(
             if (solicitud.estado == EstadoSolicitud.RECHAZADA && !solicitud.motivoRechazo.isNullOrBlank()) {
                 Spacer(modifier = Modifier.height(8.dp))
                 Surface(
-                    color = Color(0xFFFEF2F2),
+                    color = StatusOutBg,
                     shape = RoundedCornerShape(8.dp),
                     modifier = Modifier.fillMaxWidth()
                 ) {
@@ -353,14 +355,14 @@ fun SolicitudLibrarianCard(
                         Icon(
                             imageVector = Icons.Default.Info,
                             contentDescription = null,
-                            tint = Color(0xFFDC2626),
+                            tint = StatusOutText,
                             modifier = Modifier.size(16.dp)
                         )
                         Spacer(modifier = Modifier.width(6.dp))
                         Text(
                             text = "Motivo de rechazo: ${solicitud.motivoRechazo}",
                             fontSize = 11.sp,
-                            color = Color(0xFF991B1B)
+                            color = StatusOutText
                         )
                     }
                 }
@@ -394,7 +396,7 @@ fun SolicitudLibrarianCard(
                         onClick = onAprobar,
                         colors = ButtonDefaults.buttonColors(
                             containerColor = MaterialTheme.colorScheme.primary,
-                            contentColor = Color.White
+                            contentColor = MaterialTheme.colorScheme.onPrimary
                         ),
                         shape = RoundedCornerShape(10.dp),
                         modifier = Modifier.weight(1f)

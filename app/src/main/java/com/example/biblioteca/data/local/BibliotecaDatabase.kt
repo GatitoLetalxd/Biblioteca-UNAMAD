@@ -22,6 +22,7 @@ import com.example.biblioteca.model.EstadoMulta
 import com.example.biblioteca.model.EstadoSolicitud
 import com.example.biblioteca.model.FormatoLibro
 import com.example.biblioteca.model.RolUsuario
+import com.example.biblioteca.util.PasswordHasher
 
 @Database(
     entities = [
@@ -31,7 +32,7 @@ import com.example.biblioteca.model.RolUsuario
         SolicitudPrestamoEntity::class,
         MultaEntity::class
     ],
-    version = 5,
+    version = 6,
     exportSchema = false
 )
 abstract class BibliotecaDatabase : RoomDatabase() {
@@ -83,26 +84,38 @@ abstract class BibliotecaDatabase : RoomDatabase() {
             solicitudPrestamoDao: SolicitudPrestamoDao,
             multaDao: MultaDao
         ) {
-            // Usuarios iniciales demo con roles asignados
+            // Usuarios iniciales demo con roles asignados (alineados con backend/prisma/seed.ts)
             val initialUsers = listOf(
                 UsuarioEntity(
                     id = 1,
-                    codigo = "BIBLIO-01",
-                    password = "admin123",
-                    nombre = "Prof. Ronald",
-                    apellidos = "Vásquez Arce",
+                    codigo = "ADMIN-01",
+                    password = PasswordHasher.hash("admin123"),
+                    nombre = "Ronald",
+                    apellidos = "Vásquez",
                     carreraOArea = "Dirección de Biblioteca Central UNAMAD",
                     telefono = "982001122",
+                    email = "admin@unamad.edu.pe",
+                    rol = RolUsuario.ADMIN.name,
+                    activo = true
+                ),
+                UsuarioEntity(
+                    id = 2,
+                    codigo = "BIBLIO-01",
+                    password = PasswordHasher.hash("biblio123"),
+                    nombre = "Carlos",
+                    apellidos = "Gutiérrez",
+                    carreraOArea = "Atención en Sala y Circulación",
+                    telefono = "982334455",
                     email = "biblioteca@unamad.edu.pe",
                     rol = RolUsuario.BIBLIOTECARIO.name,
                     activo = true
                 ),
                 UsuarioEntity(
-                    id = 2,
+                    id = 3,
                     codigo = "20230451",
-                    password = "alumno123",
+                    password = PasswordHasher.hash("alumno123"),
                     nombre = "Jhordy",
-                    apellidos = "Pérez Ramos",
+                    apellidos = "Pérez",
                     carreraOArea = "Ingeniería de Sistemas e Informática",
                     telefono = "982123456",
                     email = "20230451@unamad.edu.pe",
@@ -110,11 +123,11 @@ abstract class BibliotecaDatabase : RoomDatabase() {
                     activo = true
                 ),
                 UsuarioEntity(
-                    id = 3,
+                    id = 4,
                     codigo = "20220120",
-                    password = "alumno123",
+                    password = PasswordHasher.hash("alumno123"),
                     nombre = "Lucía",
-                    apellidos = "Mendoza Ríos",
+                    apellidos = "Mendoza",
                     carreraOArea = "Ingeniería Forestal y Medio Ambiente",
                     telefono = "974556677",
                     email = "20220120@unamad.edu.pe",
@@ -125,10 +138,10 @@ abstract class BibliotecaDatabase : RoomDatabase() {
             // Insertar usuarios iniciales con upsert
             usuarioDao.insertAll(initialUsers)
 
-            // Catálogo inicial de libros
+            // Catálogo inicial de respaldo (IDs 101..107 para evitar colisión con catalogo_100.json del VPS)
             val initialBooks = listOf(
                 LibroEntity(
-                    id = 1,
+                    id = 101,
                     titulo = "Ingeniería de Software: Un Enfoque Práctico",
                     autor = "Roger S. Pressman",
                     categoria = "Ingeniería de Sistemas",
@@ -138,12 +151,12 @@ abstract class BibliotecaDatabase : RoomDatabase() {
                     ejemplaresTotales = 5,
                     ejemplaresDisponibles = 4,
                     ubicacion = "Estante A-12",
-                    archivoUrl = "https://www.w3.org/WAI/ER/tests/xhtml/testfiles/resources/pdf/dummy.pdf",
+                    archivoUrl = "https://biblioteca.moondev.online/storage/libros/77_ing_Patrones_de_diseo.pdf",
                     tamanoMb = 14.5,
                     portadaUrl = "portada_pressman"
                 ),
                 LibroEntity(
-                    id = 2,
+                    id = 102,
                     titulo = "Ecosistemas Amazónicos y Manejo Forestal",
                     autor = "Dr. Carlos Valdivia UNAMAD",
                     categoria = "Ingeniería Forestal",
@@ -153,12 +166,12 @@ abstract class BibliotecaDatabase : RoomDatabase() {
                     ejemplaresTotales = 1,
                     ejemplaresDisponibles = 1,
                     ubicacion = "Repositorio Digital",
-                    archivoUrl = "https://www.w3.org/WAI/ER/tests/xhtml/testfiles/resources/pdf/dummy.pdf",
+                    archivoUrl = "https://biblioteca.moondev.online/storage/libros/94_amb_La_Red_Oculta_de_la_Vida.pdf",
                     tamanoMb = 8.2,
                     portadaUrl = "portada_ecosistemas"
                 ),
                 LibroEntity(
-                    id = 3,
+                    id = 103,
                     titulo = "Estructuras de Datos y Algoritmos en Java",
                     autor = "Robert Lafore",
                     categoria = "Ingeniería de Sistemas",
@@ -171,7 +184,7 @@ abstract class BibliotecaDatabase : RoomDatabase() {
                     portadaUrl = "portada_lafore"
                 ),
                 LibroEntity(
-                    id = 4,
+                    id = 104,
                     titulo = "Bases de Datos: Diseño e Implementación Relacional",
                     autor = "Abraham Silberschatz & Henry Korth",
                     categoria = "Ingeniería de Sistemas",
@@ -184,7 +197,7 @@ abstract class BibliotecaDatabase : RoomDatabase() {
                     portadaUrl = "portada_silberschatz"
                 ),
                 LibroEntity(
-                    id = 5,
+                    id = 105,
                     titulo = "Biodiversidad y Fauna de Madre de Dios",
                     autor = "Instituto de Investigación UNAMAD",
                     categoria = "Medio Ambiente",
@@ -194,12 +207,12 @@ abstract class BibliotecaDatabase : RoomDatabase() {
                     ejemplaresTotales = 2,
                     ejemplaresDisponibles = 1,
                     ubicacion = "Estante C-01",
-                    archivoUrl = "https://www.w3.org/WAI/ER/tests/xhtml/testfiles/resources/pdf/dummy.pdf",
+                    archivoUrl = "https://biblioteca.moondev.online/storage/libros/94_amb_La_Red_Oculta_de_la_Vida.pdf",
                     tamanoMb = 22.0,
                     portadaUrl = "portada_biodiversidad"
                 ),
                 LibroEntity(
-                    id = 6,
+                    id = 106,
                     titulo = "Cien Años de Soledad",
                     autor = "Gabriel García Márquez",
                     categoria = "Literatura",
@@ -212,7 +225,7 @@ abstract class BibliotecaDatabase : RoomDatabase() {
                     portadaUrl = "portada_marquez"
                 ),
                 LibroEntity(
-                    id = 7,
+                    id = 107,
                     titulo = "Metodología de la Investigación Científica",
                     autor = "Roberto Hernández Sampieri",
                     categoria = "Investigación",
@@ -222,7 +235,7 @@ abstract class BibliotecaDatabase : RoomDatabase() {
                     ejemplaresTotales = 8,
                     ejemplaresDisponibles = 7,
                     ubicacion = "Estante I-02",
-                    archivoUrl = "https://www.w3.org/WAI/ER/tests/xhtml/testfiles/resources/pdf/dummy.pdf",
+                    archivoUrl = "https://biblioteca.moondev.online/storage/libros/41_amb_Gorbach__Rufer_coords.__Indisciplinar_La_Inve.pdf",
                     tamanoMb = 18.4,
                     portadaUrl = "portada_sampieri"
                 )
@@ -233,11 +246,12 @@ abstract class BibliotecaDatabase : RoomDatabase() {
             val now = System.currentTimeMillis()
             val dayMillis = 24L * 60 * 60 * 1000
 
-            // Préstamos de demostración inicial
+            // Préstamos de demostración inicial (IDs fijos para recarga idempotente)
             prestamoDao.insertPrestamo(
                 PrestamoEntity(
-                    libroId = 1,
-                    nombreLector = "Jhordy Pérez Ramos",
+                    id = 1,
+                    libroId = 101,
+                    nombreLector = "Jhordy Pérez",
                     codigoLector = "20230451",
                     carreraOArea = "Ingeniería de Sistemas e Informática",
                     telefonoLector = "982123456",
@@ -249,8 +263,9 @@ abstract class BibliotecaDatabase : RoomDatabase() {
             )
             prestamoDao.insertPrestamo(
                 PrestamoEntity(
-                    libroId = 3,
-                    nombreLector = "Lucía Mendoza Ríos",
+                    id = 2,
+                    libroId = 103,
+                    nombreLector = "Lucía Mendoza",
                     codigoLector = "20220120",
                     carreraOArea = "Ingeniería Forestal y Medio Ambiente",
                     telefonoLector = "974556677",
@@ -264,10 +279,11 @@ abstract class BibliotecaDatabase : RoomDatabase() {
             // Solicitudes de préstamo iniciales para pruebas
             solicitudPrestamoDao.insertSolicitud(
                 SolicitudPrestamoEntity(
-                    usuarioId = 3,
-                    libroId = 4,
+                    id = 1,
+                    usuarioId = 4,
+                    libroId = 104,
                     codigoEstudiante = "20220120",
-                    nombreEstudiante = "Lucía Mendoza Ríos",
+                    nombreEstudiante = "Lucía Mendoza",
                     carreraEstudiante = "Ingeniería Forestal y Medio Ambiente",
                     telefonoEstudiante = "974556677",
                     fechaSolicitud = now - (1 * dayMillis),
@@ -279,10 +295,11 @@ abstract class BibliotecaDatabase : RoomDatabase() {
 
             solicitudPrestamoDao.insertSolicitud(
                 SolicitudPrestamoEntity(
-                    usuarioId = 2,
-                    libroId = 1,
+                    id = 2,
+                    usuarioId = 3,
+                    libroId = 101,
                     codigoEstudiante = "20230451",
-                    nombreEstudiante = "Jhordy Pérez Ramos",
+                    nombreEstudiante = "Jhordy Pérez",
                     carreraEstudiante = "Ingeniería de Sistemas e Informática",
                     telefonoEstudiante = "982123456",
                     fechaSolicitud = now - (3 * dayMillis),
@@ -293,13 +310,14 @@ abstract class BibliotecaDatabase : RoomDatabase() {
                 )
             )
 
-            // Multa inicial de prueba (Lucía tiene 2 días de retraso en libro #3)
+            // Multa inicial de prueba (Lucía tiene 2 días de retraso en libro #103)
             multaDao.insertMulta(
                 MultaEntity(
+                    id = 1,
                     prestamoId = 2,
-                    usuarioId = 3,
+                    usuarioId = 4,
                     codigoEstudiante = "20220120",
-                    nombreEstudiante = "Lucía Mendoza Ríos",
+                    nombreEstudiante = "Lucía Mendoza",
                     tituloLibro = "Estructuras de Datos y Algoritmos en Java",
                     diasRetraso = 2,
                     montoTotal = 3.00, // 2 días * S/. 1.50

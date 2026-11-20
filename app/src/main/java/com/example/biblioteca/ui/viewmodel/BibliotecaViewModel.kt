@@ -128,10 +128,14 @@ class BibliotecaViewModel(
 
     init {
         viewModelScope.launch(Dispatchers.IO) {
-            repository.verificarYPrecargarDatos()
+            val synced = repository.verificarYPrecargarDatos()
+            _isOnline.value = synced
             // Recuperar sesión activa si ya existía
             val sesion = repository.obtenerUsuarioActual()
             _usuarioActual.value = sesion
+            if (synced && sesion != null) {
+                repository.sincronizarDatosOperativos(sesion)
+            }
         }
     }
 
@@ -245,6 +249,7 @@ class BibliotecaViewModel(
             val result = repository.sincronizarLibros()
             result.fold(
                 onSuccess = { count ->
+                    _usuarioActual.value?.let { repository.sincronizarDatosOperativos(it) }
                     _isOnline.value = true
                     _mensajeNotificacion.value = "Sincronización completa: $count libros actualizados con el servidor."
                 },
@@ -336,6 +341,12 @@ class BibliotecaViewModel(
     // -------------------------------------------------------------------------
     // CATÁLOGO DE LIBROS Y FILTROS
     // -------------------------------------------------------------------------
+    val todosLosLibros: StateFlow<List<Libro>> = repository.todosLosLibros.stateIn(
+        scope = viewModelScope,
+        started = SharingStarted.WhileSubscribed(5000),
+        initialValue = emptyList()
+    )
+
     private val _searchQuery = MutableStateFlow("")
     private val _categoriaSeleccionada = MutableStateFlow<String?>(null)
     private val _formatoSeleccionado = MutableStateFlow<FormatoLibro?>(null)
@@ -848,24 +859,30 @@ class BibliotecaViewModel(
 
     fun guardarLibro(libro: Libro) {
         viewModelScope.launch {
-            try {
-                repository.guardarLibro(libro)
-                _mensajeNotificacion.value = if (libro.id == 0L) "¡Libro registrado exitosamente!" else "Libro actualizado correctamente."
-                cerrarDialogoLibro()
-            } catch (e: Exception) {
-                _mensajeNotificacion.value = "Error al guardar el libro: ${e.message}"
-            }
+            val result = repository.guardarLibro(libro)
+            result.fold(
+                onSuccess = {
+                    _mensajeNotificacion.value = if (libro.id == 0L) "¡Libro registrado exitosamente!" else "Libro actualizado correctamente."
+                    cerrarDialogoLibro()
+                },
+                onFailure = { error ->
+                    _mensajeNotificacion.value = error.message ?: "Error al guardar el libro"
+                }
+            )
         }
     }
 
     fun eliminarLibro(libro: Libro) {
         viewModelScope.launch {
-            try {
-                repository.eliminarLibro(libro)
-                _mensajeNotificacion.value = "Libro eliminado del catálogo."
-            } catch (e: Exception) {
-                _mensajeNotificacion.value = "Error al eliminar: ${e.message}"
-            }
+            val result = repository.eliminarLibro(libro)
+            result.fold(
+                onSuccess = {
+                    _mensajeNotificacion.value = "Libro eliminado del catálogo."
+                },
+                onFailure = { error ->
+                    _mensajeNotificacion.value = error.message ?: "Error al eliminar el libro"
+                }
+            )
         }
     }
 
@@ -893,7 +910,7 @@ class BibliotecaViewModel(
         codigoLector: String,
         carreraOArea: String,
         telefonoLector: String,
-        fechaDevolucionEstimada: Long,
+        diasPrestamo: Int,
         notas: String
     ) {
         viewModelScope.launch {
@@ -903,7 +920,7 @@ class BibliotecaViewModel(
                 codigoLector = codigoLector,
                 carreraOArea = carreraOArea,
                 telefonoLector = telefonoLector,
-                fechaDevolucionEstimada = fechaDevolucionEstimada,
+                diasPrestamo = diasPrestamo,
                 notas = notas
             )
             result.fold(

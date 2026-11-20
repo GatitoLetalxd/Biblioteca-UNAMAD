@@ -8,8 +8,8 @@ export const libroFiltrosSchema = z.object({
   categoria: z.string().optional(),
   formato: z.enum([FormatoLibro.FISICO, FormatoLibro.DIGITAL, FormatoLibro.HIBRIDO]).optional(),
   soloDisponibles: z.enum(['true', 'false']).optional(),
-  page: z.string().optional().transform((val) => (val ? parseInt(val, 10) : 1)),
-  limit: z.string().optional().transform((val) => (val ? parseInt(val, 10) : 20))
+  page: z.coerce.number().int().min(1).default(1),
+  limit: z.coerce.number().int().min(1).max(200).default(20)
 });
 
 export type LibroFiltrosDTO = z.infer<typeof libroFiltrosSchema>;
@@ -20,13 +20,13 @@ export const crearLibroManualSchema = z.object({
   categoria: z.string().min(2, 'La categoría académica es obligatoria'),
   isbn: z.string().min(3, 'El ISBN o código bibliográfico es obligatorio'),
   formato: z.enum([FormatoLibro.FISICO, FormatoLibro.DIGITAL, FormatoLibro.HIBRIDO]).default(FormatoLibro.FISICO),
-  ejemplaresTotales: z.number().int().min(1).default(1),
-  ejemplaresDisponibles: z.number().int().min(0).default(1),
+  ejemplaresTotales: z.coerce.number().int().min(1).default(1),
+  ejemplaresDisponibles: z.coerce.number().int().min(0).optional(),
   ubicacion: z.string().default('Estante General UNAMAD'),
   archivoUrl: z.string().optional(),
   archivoNombre: z.string().optional(),
   sha256: z.string().optional(),
-  tamanoMb: z.number().optional(),
+  tamanoMb: z.coerce.number().optional(),
   portadaUrl: z.string().optional(),
   resumen: z.string().optional(),
   year: z.string().optional()
@@ -34,12 +34,27 @@ export const crearLibroManualSchema = z.object({
 
 export type CrearLibroManualDTO = z.infer<typeof crearLibroManualSchema>;
 
+export const registrarLibroArchivoSchema = z.object({
+  titulo: z.string().min(2, 'El título es obligatorio'),
+  autor: z.string().min(2, 'El autor es obligatorio'),
+  categoria: z.string().min(2, 'La categoría académica es obligatoria'),
+  isbn: z.string().min(3, 'El ISBN o código bibliográfico es obligatorio'),
+  formato: z.enum([FormatoLibro.FISICO, FormatoLibro.DIGITAL, FormatoLibro.HIBRIDO]).optional(),
+  ejemplaresTotales: z.coerce.number().int().min(1).optional(),
+  ubicacion: z.string().optional(),
+  resumen: z.string().optional(),
+  year: z.string().optional()
+});
+
+export const actualizarLibroSchema = crearLibroManualSchema.partial();
+
 export class LibrosService {
   /**
    * Catálogo con búsqueda textual, filtros por categoría/formato y paginación
    */
-  async listarLibros(filtros: LibroFiltrosDTO) {
-    const { search, categoria, formato, soloDisponibles, page = 1, limit = 20 } = filtros;
+  async listarLibros(filtros: unknown) {
+    const parsed = libroFiltrosSchema.parse(filtros);
+    const { search, categoria, formato, soloDisponibles, page, limit } = parsed;
     const skip = (page - 1) * limit;
 
     const conditions: any[] = [];
@@ -128,49 +143,41 @@ export class LibrosService {
    * Registrar libro con archivo PDF referenciado y metadatos
    */
   async registrarLibroConArchivo(
-    datos: {
-      titulo: string;
-      autor: string;
-      categoria: string;
-      isbn: string;
-      formato?: FormatoLibro;
-      ejemplaresTotales?: number;
-      ubicacion?: string;
-      resumen?: string;
-      year?: string;
-    },
+    datos: unknown,
     archivo: {
       filename: string;
       sha256: string;
       tamanoMb: number;
     }
   ) {
+    const parsed = registrarLibroArchivoSchema.parse(datos);
+
     const isbnExiste = await prisma.libro.findUnique({
-      where: { isbn: datos.isbn.trim() }
+      where: { isbn: parsed.isbn.trim() }
     });
     if (isbnExiste) {
       throw new AppError('El ISBN o código de libro ya existe en el catálogo', 409);
     }
 
-    const formato = datos.formato || FormatoLibro.DIGITAL;
-    const ejemplaresTotales = datos.ejemplaresTotales ? Number(datos.ejemplaresTotales) : 1;
+    const formato = parsed.formato || FormatoLibro.DIGITAL;
+    const ejemplaresTotales = parsed.ejemplaresTotales ?? 1;
 
     return prisma.libro.create({
       data: {
-        titulo: datos.titulo.trim(),
-        autor: datos.autor.trim(),
-        categoria: datos.categoria.trim(),
-        isbn: datos.isbn.trim(),
+        titulo: parsed.titulo.trim(),
+        autor: parsed.autor.trim(),
+        categoria: parsed.categoria.trim(),
+        isbn: parsed.isbn.trim(),
         formato,
         ejemplaresTotales,
         ejemplaresDisponibles: ejemplaresTotales,
-        ubicacion: datos.ubicacion?.trim() || 'Repositorio Digital UNAMAD',
+        ubicacion: parsed.ubicacion?.trim() || 'Repositorio Digital UNAMAD',
         archivoUrl: `/storage/libros/${archivo.filename}`,
         archivoNombre: archivo.filename,
         sha256: archivo.sha256,
         tamanoMb: archivo.tamanoMb,
-        resumen: datos.resumen?.trim() || 'Recurso bibliográfico digital.',
-        year: datos.year?.trim() || '2024'
+        resumen: parsed.resumen?.trim() || 'Recurso bibliográfico digital.',
+        year: parsed.year?.trim() || '2024'
       }
     });
   }
@@ -180,6 +187,11 @@ export class LibrosService {
    */
   async crearLibroManual(dto: CrearLibroManualDTO) {
     const validated = crearLibroManualSchema.parse(dto);
+    const disponibles = validated.ejemplaresDisponibles ?? validated.ejemplaresTotales;
+
+    if (disponibles > validated.ejemplaresTotales) {
+      throw new AppError('Los ejemplares disponibles no pueden superar a los ejemplares totales', 400);
+    }
 
     const isbnExiste = await prisma.libro.findUnique({
       where: { isbn: validated.isbn.trim() }
@@ -187,6 +199,9 @@ export class LibrosService {
     if (isbnExiste) {
       throw new AppError('El ISBN ya existe en el catálogo', 409);
     }
+
+    const archivoUrl = validated.archivoUrl?.trim() || '';
+    const archivoNombre = validated.archivoNombre?.trim() || '';
 
     return prisma.libro.create({
       data: {
@@ -196,10 +211,10 @@ export class LibrosService {
         isbn: validated.isbn.trim(),
         formato: validated.formato,
         ejemplaresTotales: validated.ejemplaresTotales,
-        ejemplaresDisponibles: validated.ejemplaresDisponibles,
+        ejemplaresDisponibles: disponibles,
         ubicacion: validated.ubicacion.trim(),
-        archivoUrl: validated.archivoUrl || '/storage/libros/referencia_fisica.pdf',
-        archivoNombre: validated.archivoNombre || 'referencia_fisica.pdf',
+        archivoUrl,
+        archivoNombre,
         sha256: validated.sha256 || '0000000000000000000000000000000000000000000000000000000000000000',
         tamanoMb: validated.tamanoMb || 0,
         portadaUrl: validated.portadaUrl,
@@ -212,10 +227,26 @@ export class LibrosService {
   /**
    * Modificar datos o inventario de un libro existente
    */
-  async actualizarLibro(id: number, datos: Partial<CrearLibroManualDTO>) {
+  async actualizarLibro(id: number, rawDatos: unknown) {
     const libro = await prisma.libro.findUnique({ where: { id } });
     if (!libro) {
       throw new AppError('Libro no encontrado', 404);
+    }
+
+    const datos = actualizarLibroSchema.parse(rawDatos);
+    const nuevoTotal = datos.ejemplaresTotales ?? libro.ejemplaresTotales;
+    const nuevoDisponible = datos.ejemplaresDisponibles ?? libro.ejemplaresDisponibles;
+
+    if (nuevoDisponible > nuevoTotal) {
+      throw new AppError('Los ejemplares disponibles no pueden superar a los ejemplares totales', 400);
+    }
+
+    const nuevoIsbn = datos.isbn?.trim();
+    if (nuevoIsbn && nuevoIsbn !== libro.isbn) {
+      const isbnDuplicado = await prisma.libro.findUnique({ where: { isbn: nuevoIsbn } });
+      if (isbnDuplicado) {
+        throw new AppError('El ISBN ya pertenece a otro libro en el catálogo', 409);
+      }
     }
 
     return prisma.libro.update({
@@ -224,6 +255,7 @@ export class LibrosService {
         titulo: datos.titulo?.trim(),
         autor: datos.autor?.trim(),
         categoria: datos.categoria?.trim(),
+        isbn: nuevoIsbn,
         formato: datos.formato,
         ejemplaresTotales: datos.ejemplaresTotales,
         ejemplaresDisponibles: datos.ejemplaresDisponibles,

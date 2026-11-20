@@ -75,6 +75,7 @@ fun PerfilEstudianteScreen(
     val currentThemeMode by viewModel.themeMode.collectAsState()
     var showLogoutDialog by remember { mutableStateOf(false) }
 
+    val esBibliotecario = usuario?.esBibliotecario == true
     val totalActivos = prestamosState.prestamosActivos.size
     val totalDevueltos = prestamosState.historialDevueltos.size
     val totalVencidos = prestamosState.totalVencidos
@@ -121,7 +122,7 @@ fun PerfilEstudianteScreen(
                         }
                         Spacer(modifier = Modifier.width(8.dp))
                         Text(
-                            text = "CARNET DE BIBLIOTECA",
+                            text = if (esBibliotecario) "CREDENCIAL INSTITUCIONAL" else "CARNET DE BIBLIOTECA",
                             color = MaterialTheme.colorScheme.primary,
                             fontSize = 11.sp,
                             fontWeight = FontWeight.Bold,
@@ -145,7 +146,11 @@ fun PerfilEstudianteScreen(
                             )
                             Spacer(modifier = Modifier.width(4.dp))
                             Text(
-                                text = "Lector Activo",
+                                text = when {
+                                    usuario?.esAdmin == true -> "Administrador"
+                                    esBibliotecario -> "Personal Activo"
+                                    else -> "Lector Activo"
+                                },
                                 color = MaterialTheme.colorScheme.primary,
                                 fontSize = 10.sp,
                                 fontWeight = FontWeight.Bold
@@ -179,7 +184,7 @@ fun PerfilEstudianteScreen(
 
                     Column {
                         Text(
-                            text = usuario?.nombreCompleto ?: "Estudiante UNAMAD",
+                            text = usuario?.nombreCompleto ?: "Usuario UNAMAD",
                             color = MaterialTheme.colorScheme.onSurface,
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.Bold
@@ -192,7 +197,7 @@ fun PerfilEstudianteScreen(
                             fontWeight = FontWeight.Medium
                         )
                         Text(
-                            text = usuario?.carreraOArea ?: "Pregrado",
+                            text = usuario?.carreraOArea ?: if (esBibliotecario) "Biblioteca Central" else "Pregrado",
                             color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.8f),
                             fontSize = 11.sp
                         )
@@ -201,7 +206,8 @@ fun PerfilEstudianteScreen(
             }
         }
 
-        // Resumen de Préstamos del Estudiante
+        // Resumen de Préstamos y Solvencia (Exclusivo para Estudiantes)
+        if (!esBibliotecario) {
         Text(
             text = "Estado de tu Cuenta Bibliotecaria",
             style = MaterialTheme.typography.titleMedium,
@@ -435,6 +441,7 @@ fun PerfilEstudianteScreen(
                 }
             }
         }
+        }
 
         // Datos Personales Registrados
         Card(
@@ -493,7 +500,11 @@ fun PerfilEstudianteScreen(
                     )
                     Spacer(modifier = Modifier.width(8.dp))
                     Text(
-                        text = "Carrera: ${usuario?.carreraOArea ?: "General"}",
+                        text = if (esBibliotecario) {
+                            "Área / Cargo: ${usuario?.carreraOArea ?: "Biblioteca Central"}"
+                        } else {
+                            "Carrera: ${usuario?.carreraOArea ?: "General"}"
+                        },
                         fontSize = 12.sp,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -501,6 +512,7 @@ fun PerfilEstudianteScreen(
             }
         }
 
+        if (!esBibliotecario) {
         // Normativa de la Biblioteca UNAMAD
         Card(
             shape = RoundedCornerShape(16.dp),
@@ -544,6 +556,7 @@ fun PerfilEstudianteScreen(
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
+        }
         }
 
         // Configuración de Apariencia y Tema Visual

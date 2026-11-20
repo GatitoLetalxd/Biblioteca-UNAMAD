@@ -8,7 +8,11 @@ const prestamosService = new PrestamosService();
 export class PrestamosController {
   async listar(req: Request, res: Response, next: NextFunction) {
     try {
-      const estado = req.query.estado as EstadoPrestamo | undefined;
+      const rawEstado = req.query.estado as string | undefined;
+      if (rawEstado !== undefined && !Object.values(EstadoPrestamo).includes(rawEstado as EstadoPrestamo)) {
+        throw new AppError('Estado de filtro inválido para préstamos', 400);
+      }
+      const estado = rawEstado as EstadoPrestamo | undefined;
       const result = await prestamosService.listarPrestamos(estado);
       res.status(200).json({
         success: true,

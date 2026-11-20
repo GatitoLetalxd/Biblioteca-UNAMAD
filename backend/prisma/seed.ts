@@ -115,6 +115,10 @@ async function main() {
       });
       librosCargados++;
     }
+
+    await prisma.$executeRawUnsafe(
+      `SELECT setval(pg_get_serial_sequence('libros', 'id'), COALESCE((SELECT MAX(id) FROM libros), 1), true);`
+    );
   }
 
   // Asegurar los 7 libros físicos/híbridos oficiales con stock físico en estante

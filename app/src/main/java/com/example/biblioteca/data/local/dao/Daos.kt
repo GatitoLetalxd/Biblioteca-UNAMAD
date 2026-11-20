@@ -129,6 +129,9 @@ interface LibroDao {
 
     @Query("SELECT COUNT(*) FROM libros")
     suspend fun getCountDirect(): Int
+
+    @Query("SELECT id FROM libros")
+    suspend fun getAllLibroIds(): List<Long>
 }
 
 @Dao
@@ -171,6 +174,9 @@ interface PrestamoDao {
     @Upsert
     suspend fun insertPrestamo(prestamo: PrestamoEntity): Long
 
+    @Upsert
+    suspend fun insertAll(prestamos: List<PrestamoEntity>)
+
     @Update
     suspend fun updatePrestamo(prestamo: PrestamoEntity)
 
@@ -183,6 +189,12 @@ interface PrestamoDao {
 
     @Delete
     suspend fun deletePrestamo(prestamo: PrestamoEntity)
+
+    @Query("SELECT id FROM prestamos")
+    suspend fun getAllPrestamoIds(): List<Long>
+
+    @Query("SELECT COUNT(*) FROM prestamos WHERE codigoLector = :codigo AND (estado = 'VENCIDO' OR (estado = 'ACTIVO' AND fechaDevolucionEstimada < :now))")
+    suspend fun countPrestamosVencidosDirect(codigo: String, now: Long): Int
 }
 
 @Dao
@@ -288,6 +300,9 @@ interface MultaDao {
 
     @Query("SELECT COALESCE(SUM(montoTotal), 0.0) FROM multas WHERE estado = 'PENDIENTE'")
     fun sumMontoMultasPendientes(): Flow<Double>
+
+    @Query("SELECT COUNT(*) FROM multas WHERE codigoEstudiante = :codigo AND estado = 'PENDIENTE'")
+    suspend fun countMultasPendientesDirect(codigo: String): Int
 
     @Query("SELECT COUNT(*) FROM multas")
     suspend fun getCountDirect(): Int

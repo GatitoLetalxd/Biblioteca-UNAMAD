@@ -5,7 +5,7 @@
 ![Compose](https://img.shields.io/badge/UI-Jetpack%20Compose%20%7C%20Material%203-blue.svg?logo=jetpackcompose&logoColor=white)
 ![Theme](https://img.shields.io/badge/Theme-Light%20%7C%20Obsidian%20Dark-amber.svg)
 ![Backend](https://img.shields.io/badge/Backend-Node.js%2020%20%7C%20TypeScript-informational.svg?logo=nodedotjs&logoColor=white)
-![Database](https://img.shields.io/badge/Database-PostgreSQL%2016%20%7C%20Room%20v4-blue.svg?logo=postgresql&logoColor=white)
+![Database](https://img.shields.io/badge/Database-PostgreSQL%2016%20%7C%20Room%20v6-blue.svg?logo=postgresql&logoColor=white)
 ![ORM](https://img.shields.io/badge/ORM-Prisma%205-2D3748.svg?logo=prisma&logoColor=white)
 ![License](https://img.shields.io/badge/License-MIT-lightgrey.svg)
 
@@ -78,14 +78,14 @@ El sistema implementa **Control de Acceso Basado en Roles** con 3 perfiles difer
    - Búsqueda en catálogo con filtros avanzados (categoría, formato, disponibilidad y ordenamiento).
    - Solicitud de préstamos de libros físicos (3, 7 o 14 días) con seguimiento en tiempo real.
    - Carnet Digital de Lector con semáforo de solvencia y deuda acumulada.
-   - Lector Digital integrado con selector de fuente (Serif, Sans, Mono), tamaño ajustable (12sp a 24sp) y temas de papel (Sepia, Cálido, Noche).
+   - Lector Digital integrado con tipografía Serif de alta legibilidad, tamaños ajustables (`13sp`, `15sp`, `18sp`), temas de lectura (`Papel`, `Sepia`, `Noche`), visor Web/PDF integrado y descarga directa.
    - Selector de apariencia visual Claro / Oscuro con persistencia.
    - **Candado de Solvencia:** Bloqueo preventivo de nuevas solicitudes en caso de multas pendientes o préstamos vencidos.
 
 2. **BIBLIOTECARIO:**
    - Bandeja de evaluación de solicitudes: Aprobación (descuento automático de inventario) o Rechazo justificado.
    - Control de circulación y devoluciones físicas con confirmación háptica (`SwipeToDismissBox`).
-   - **Cálculo Automático de Mora:** Generación de multas automáticas a razón de S/. 1.00 por día de retraso.
+   - **Cálculo Automático de Mora:** Generación de multas automáticas a razón de S/. 1.50 por día de retraso.
    - Ventanilla de finanzas para cobro de multas o condonación documentada.
    - Auditoría de inventario físico y listado de lectores con ejemplares en custodia.
 
@@ -116,7 +116,7 @@ El sistema ha sido implementado satisfaciendo los requerimientos definidos en la
 
 | Código | Categoría | Especificación |
 |---|---|---|
-| **RNF-01** | **Arquitectura Offline-First** | Persistencia local mediante SQLite Room Database v4 sincronizada de forma reactiva con el backend, garantizando consulta de catálogo, carnet y préstamos sin conexión activa. |
+| **RNF-01** | **Arquitectura Offline-First** | Persistencia local mediante SQLite Room Database v6 sincronizada de forma reactiva con el backend, garantizando consulta de catálogo, carnet y préstamos sin conexión activa. |
 | **RNF-02** | **Rendimiento y Optimización** | Carga asíncrona de portadas en formato WebP con doble capa de caché (memoria y disco vía Coil), visor de lectura fluido y consumo backend menor a 150 MB de RAM. |
 | **RNF-03** | **Seguridad y Cifrado** | Conexiones protegidas sobre HTTPS/TLS con certificados SSL, contraseñas cifradas mediante `bcrypt` (factor de costo 10), tokens JWT firmados y prevención de SQL Injection mediante Prisma ORM. |
 | **RNF-04** | **Diseño y Accesibilidad (WCAG AAA)** | Interfaz moderna en Jetpack Compose con Tema Claro y Modo Oscuro Obsidian, cumpliendo ratios de contraste superiores a 7:1 en textos secundarios y 11:1 en acentos e interactivos. |
@@ -163,7 +163,7 @@ npm run dev
 |---|:---:|:---:|---|---|
 | **ADMIN** | `ADMIN-01` | `admin123` | Ronald Vásquez (Dirección) | Superusuario institucional |
 | **BIBLIOTECARIO** | `BIBLIO-01` | `biblio123` | Carlos Gutiérrez (Ventanilla) | Operador de sala y circulación |
-| **ESTUDIANTE 1** | `20230451` | `alumno123` | Rogeero Daniel Montufar (Sistemas) | Cuenta solvente (al día) |
+| **ESTUDIANTE 1** | `20230451` | `alumno123` | Jhordy Pérez (Sistemas) | Cuenta solvente (al día) |
 | **ESTUDIANTE 2** | `20220120` | `alumno123` | Lucía Mendoza (Forestal) | Multa pendiente (Insolvente) |
 
 ---

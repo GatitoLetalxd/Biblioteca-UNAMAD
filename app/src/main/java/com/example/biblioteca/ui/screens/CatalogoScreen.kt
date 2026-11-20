@@ -1,5 +1,6 @@
 package com.example.biblioteca.ui.screens
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -131,7 +132,7 @@ fun CatalogoScreen(
                 .padding(innerPadding)
         ) {
             Column(modifier = Modifier.fillMaxSize()) {
-                // Barra de Búsqueda Moderna y Acciones (Scanner y Filtros)
+                // Barra de Búsqueda Moderna y Filtros
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -268,7 +269,12 @@ fun CatalogoScreen(
                             style = MaterialTheme.typography.labelSmall,
                             fontWeight = FontWeight.Bold,
                             color = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.padding(4.dp)
+                            modifier = Modifier
+                                .clickable {
+                                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                    viewModel.resetFiltrosCatalogo()
+                                }
+                                .padding(4.dp)
                         )
                     }
                 }

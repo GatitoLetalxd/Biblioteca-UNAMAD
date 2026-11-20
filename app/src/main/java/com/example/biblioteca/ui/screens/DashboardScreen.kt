@@ -278,7 +278,7 @@ fun DashboardScreen(
                         shape = RoundedCornerShape(10.dp),
                         colors = ButtonDefaults.buttonColors(
                             containerColor = AmberAccent,
-                            contentColor = Color.White
+                            contentColor = Color(0xFF1C1917)
                         )
                     ) {
                         Icon(imageVector = Icons.Default.SwapHoriz, contentDescription = null, modifier = Modifier.size(16.dp))

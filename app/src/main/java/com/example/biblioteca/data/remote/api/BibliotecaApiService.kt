@@ -45,6 +45,17 @@ interface BibliotecaApiService {
         @Path("id") id: Long
     ): Response<ApiResponse<LibroRemoteDto>>
 
+    @POST("libros/manual")
+    suspend fun crearLibroManual(
+        @Body request: CrearLibroManualRequest
+    ): Response<ApiResponse<LibroRemoteDto>>
+
+    @PUT("libros/{id}")
+    suspend fun actualizarLibro(
+        @Path("id") id: Long,
+        @Body request: CrearLibroManualRequest
+    ): Response<ApiResponse<LibroRemoteDto>>
+
     @DELETE("libros/{id}")
     suspend fun deleteLibro(
         @Path("id") id: Long
@@ -115,7 +126,7 @@ interface BibliotecaApiService {
     @GET("multas")
     suspend fun getMultas(
         @Query("estado") estado: String? = null
-    ): Response<ApiResponse<Any>>
+    ): Response<ApiResponse<MultasListResponse>>
 
     @PUT("multas/{id}/cobrar")
     suspend fun cobrarMulta(

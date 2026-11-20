@@ -3,7 +3,7 @@
 
 **Institución:** Universidad Nacional Amazónica de Madre de Dios (UNAMAD)  
 **Proyecto:** Sistema Bibliotecario Universitario (App Móvil Android + Backend API REST + Acervo Digital)  
-**Versión del Sistema:** 2.5.0 (Monorepo / PostgreSQL 16 / Room Database v4)  
+**Versión del Sistema:** 2.5.0 (Monorepo / PostgreSQL 16 / Room Database v6)  
 **Backend en Producción:** `https://biblioteca.moondev.online/api/v1/`  
 **Almacén de PDFs:** `https://biblioteca.moondev.online/storage/libros/`  
 **Fecha de Actualización:** Octubre 2026  
@@ -18,9 +18,9 @@ El propósito del presente documento es definir, formalizar y detallar la totali
 
 ### 1.2. Alcance del Monorepo
 El sistema opera bajo una arquitectura de monorepo integrada por:
-1. **Aplicación Móvil Android (`app/`):** Canal digital para estudiantes y personal bibliotecario con interfaz moderna en Jetpack Compose, soporte 100% offline (Room v4), lector digital multi-capítulo y descarga de PDFs.
+1. **Aplicación Móvil Android (`app/`):** Canal digital para estudiantes y personal bibliotecario con interfaz moderna en Jetpack Compose, soporte Offline-First (Room v6 `biblioteca_unamad_db`), lector digital multi-capítulo y descarga de PDFs.
 2. **Servidor Backend API REST (`backend/`):** API de alto rendimiento en Node.js, TypeScript y Prisma ORM conectada a PostgreSQL nativo, encargada del control de acceso, auditoría de circulación, cálculo de penalizaciones y entrega estática de PDFs.
-3. **Acervo Digital de 100 Libros (`libros_descargados/` y `backend/storage/libros/`):** Colección de libros completos en PDF clasificados en Literatura, Cuentos, Ingeniería, Inteligencia Artificial y Medio Ambiente.
+3. **Acervo Digital de 100 Libros (`backend/storage/libros/`):** Colección de libros completos en PDF clasificados en Literatura, Cuentos, Ingeniería, Inteligencia Artificial y Medio Ambiente.
 
 ---
 
@@ -125,8 +125,8 @@ El sistema opera bajo una arquitectura de monorepo integrada por:
 
 ## 5. Requerimientos No Funcionales (RNF)
 
-- **RNF-01 — Arquitectura Offline-First:** La app Android debe mantener en funcionamiento la consulta de catálogo, lectura digital y carnet aunque se pierda la conexión a internet, utilizando Room v4 como fuente única de verdad sincronizada con el VPS.
+- **RNF-01 — Arquitectura Offline-First:** La app Android debe mantener en funcionamiento la consulta de catálogo, lectura digital y carnet aunque se pierda la conexión a internet, utilizando Room v6 (`biblioteca_unamad_db`) como caché local sincronizada con el VPS.
 - **RNF-02 — Eficiencia de Recursos en Servidor:** El backend en Node.js/TypeScript debe consumir menos de 150 MB de memoria RAM en el VPS y utilizar PM2 para autorestart y persistencia tras reinicios del sistema operativo.
-- **RNF-03 — Seguridad en Comunicaciones:** Todas las transacciones deben viajar sobre HTTPS con certificados SSL emitidos por Let's Encrypt (Certbot) y contraseñas cifradas con `bcrypt` (factor 10).
+- **RNF-03 — Seguridad en Comunicaciones:** Todas las transacciones deben viajar sobre HTTPS con certificados SSL emitidos por Let's Encrypt (Certbot), contraseñas cifradas en servidor con `bcrypt` (factor 10) y protegidas localmente en caché con hash `SHA-256` con salt.
 - **RNF-04 — Accesibilidad y Modo Oscuro:** La app móvil debe cumplir el ratio de contraste WCAG AAA en tema oscuro y claro, garantizando textos legibles sobre cualquier superficie de tarjeta.
 - **RNF-05 — Control de Versiones:** El proyecto completo debe mantenerse organizado como un Monorepo Git sincronizado con la rama `main` en GitHub.

@@ -75,6 +75,8 @@ import com.example.biblioteca.ui.components.BookCoverImage
 import com.example.biblioteca.ui.theme.AmberAccent
 import com.example.biblioteca.ui.theme.StatusAvailableBg
 import com.example.biblioteca.ui.theme.StatusAvailableText
+import com.example.biblioteca.ui.theme.StatusLoanBg
+import com.example.biblioteca.ui.theme.StatusLoanText
 import com.example.biblioteca.ui.theme.StatusOutBg
 import com.example.biblioteca.ui.theme.StatusOutText
 
@@ -119,12 +121,12 @@ fun PanelInventarioDatabaseScreen(
                                 text = "Base de Datos e Inventario",
                                 fontWeight = FontWeight.Bold,
                                 fontSize = 17.sp,
-                                color = Color.White
+                                color = MaterialTheme.colorScheme.onPrimary
                             )
                             Text(
                                 text = "Acervo bibliográfico y lectores con libros físicos en posesión",
                                 fontSize = 11.sp,
-                                color = Color.White.copy(alpha = 0.85f)
+                                color = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.85f)
                             )
                         }
                     },
@@ -133,14 +135,14 @@ fun PanelInventarioDatabaseScreen(
                             Icon(
                                 imageVector = Icons.Default.Close,
                                 contentDescription = "Cerrar",
-                                tint = Color.White
+                                tint = MaterialTheme.colorScheme.onPrimary
                             )
                         }
                     },
                     colors = TopAppBarDefaults.topAppBarColors(
                         containerColor = MaterialTheme.colorScheme.primary,
-                        titleContentColor = Color.White,
-                        actionIconContentColor = Color.White
+                        titleContentColor = MaterialTheme.colorScheme.onPrimary,
+                        actionIconContentColor = MaterialTheme.colorScheme.onPrimary
                     )
                 )
             },
@@ -526,7 +528,7 @@ fun DatabaseBookRowCard(
             // Fila 5: Estado de circulación rápida
             Surface(
                 shape = RoundedCornerShape(8.dp),
-                color = if (tieneLectores) Color(0xFFFEF3C7) else StatusAvailableBg,
+                color = if (tieneLectores) StatusLoanBg else StatusAvailableBg,
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Row(
@@ -538,7 +540,7 @@ fun DatabaseBookRowCard(
                         text = if (tieneLectores) "En posesión de ${item.ejemplaresPrestados} alumno(s)" else "0 en préstamo (Disponible en estante)",
                         fontSize = 11.sp,
                         fontWeight = FontWeight.Bold,
-                        color = if (tieneLectores) Color(0xFF92400E) else StatusAvailableText
+                        color = if (tieneLectores) StatusLoanText else StatusAvailableText
                     )
                 }
             }
@@ -551,7 +553,7 @@ fun DatabaseBookRowCard(
                 shape = RoundedCornerShape(8.dp),
                 colors = ButtonDefaults.buttonColors(
                     containerColor = MaterialTheme.colorScheme.primary,
-                    contentColor = Color.White
+                    contentColor = MaterialTheme.colorScheme.onPrimary
                 ),
                 modifier = Modifier.fillMaxWidth()
             ) {
@@ -559,14 +561,14 @@ fun DatabaseBookRowCard(
                     imageVector = Icons.Default.Info,
                     contentDescription = null,
                     modifier = Modifier.size(16.dp),
-                    tint = Color.White
+                    tint = MaterialTheme.colorScheme.onPrimary
                 )
                 Spacer(modifier = Modifier.width(6.dp))
                 Text(
                     text = "Ver más detalles",
                     fontSize = 12.sp,
                     fontWeight = FontWeight.Bold,
-                    color = Color.White
+                    color = MaterialTheme.colorScheme.onPrimary
                 )
             }
         }
@@ -615,12 +617,12 @@ fun DetalleLibroInventarioDialog(
                                 text = "Ficha Bibliográfica y Detalles",
                                 fontWeight = FontWeight.Bold,
                                 fontSize = 16.sp,
-                                color = Color.White
+                                color = MaterialTheme.colorScheme.onPrimary
                             )
                             Text(
                                 text = "Código Institucional #${libro.id.toString().padStart(3, '0')}",
                                 fontSize = 11.sp,
-                                color = Color.White.copy(alpha = 0.85f)
+                                color = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.85f)
                             )
                         }
 
@@ -628,7 +630,7 @@ fun DetalleLibroInventarioDialog(
                             Icon(
                                 imageVector = Icons.Default.Close,
                                 contentDescription = "Cerrar",
-                                tint = Color.White
+                                tint = MaterialTheme.colorScheme.onPrimary
                             )
                         }
                     }
@@ -855,13 +857,13 @@ fun DetalleLibroInventarioDialog(
                             if (item.prestamosFisicosActivos.isNotEmpty()) {
                                 Surface(
                                     shape = RoundedCornerShape(50),
-                                    color = Color(0xFFFEF3C7)
+                                    color = StatusLoanBg
                                 ) {
                                     Text(
                                         text = "${item.prestamosFisicosActivos.size} activo(s)",
                                         fontSize = 10.sp,
                                         fontWeight = FontWeight.Bold,
-                                        color = Color(0xFF92400E),
+                                        color = StatusLoanText,
                                         modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
                                     )
                                 }
@@ -932,7 +934,7 @@ fun DetalleLibroInventarioDialog(
                                                         text = "Devolución límite: ${dateFormat.format(Date(prestamo.fechaDevolucionEstimada))}",
                                                         fontSize = 11.sp,
                                                         fontWeight = FontWeight.SemiBold,
-                                                        color = if (isVencido) Color(0xFFDC2626) else MaterialTheme.colorScheme.primary
+                                                        color = if (isVencido) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary
                                                     )
                                                 }
 
@@ -941,7 +943,7 @@ fun DetalleLibroInventarioDialog(
                                                     shape = RoundedCornerShape(8.dp),
                                                     colors = ButtonDefaults.buttonColors(
                                                         containerColor = MaterialTheme.colorScheme.primary,
-                                                        contentColor = Color.White
+                                                        contentColor = MaterialTheme.colorScheme.onPrimary
                                                     ),
                                                     modifier = Modifier.padding(start = 8.dp)
                                                 ) {
@@ -972,7 +974,7 @@ fun DetalleLibroInventarioDialog(
                             shape = RoundedCornerShape(8.dp),
                             colors = ButtonDefaults.buttonColors(
                                 containerColor = MaterialTheme.colorScheme.primary,
-                                contentColor = Color.White
+                                contentColor = MaterialTheme.colorScheme.onPrimary
                             )
                         ) {
                             Text("Cerrar Ficha", fontSize = 12.sp, fontWeight = FontWeight.Bold)
@@ -1090,7 +1092,7 @@ fun LectorEnPosesionCard(
                             text = "Límite: ${dateFormat.format(Date(prestamo.fechaDevolucionEstimada))}",
                             fontSize = 10.sp,
                             fontWeight = FontWeight.Bold,
-                            color = if (isVencido) Color(0xFFDC2626) else MaterialTheme.colorScheme.primary
+                            color = if (isVencido) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary
                         )
                     }
                 }
@@ -1111,7 +1113,7 @@ fun LectorEnPosesionCard(
                 onClick = onDevolver,
                 colors = ButtonDefaults.buttonColors(
                     containerColor = if (isVencido) AmberAccent else MaterialTheme.colorScheme.primary,
-                    contentColor = Color.White
+                    contentColor = if (isVencido) Color(0xFF1C1917) else MaterialTheme.colorScheme.onPrimary
                 ),
                 shape = RoundedCornerShape(8.dp),
                 modifier = Modifier.fillMaxWidth()

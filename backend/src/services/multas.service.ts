@@ -130,6 +130,10 @@ export class MultasService {
       throw new AppError('Multa no encontrada', 404);
     }
 
+    if (multa.estado === EstadoMulta.CONDONADA) {
+      throw new AppError('Esta multa ya fue condonada anteriormente', 400);
+    }
+
     if (multa.estado === EstadoMulta.PAGADA) {
       throw new AppError('No se puede condonar una multa que ya fue cobrada y registrada como pagada', 400);
     }

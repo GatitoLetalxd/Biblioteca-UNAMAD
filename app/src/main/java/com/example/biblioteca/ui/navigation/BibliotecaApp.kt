@@ -110,7 +110,7 @@ fun BibliotecaApp(
     val isPrestamoDialogOpen by viewModel.isPrestamoDialogOpen.collectAsState()
     val libroSeleccionadoParaPrestamo by viewModel.libroSeleccionadoParaPrestamo.collectAsState()
     val libroSeleccionadoParaVisor by viewModel.libroSeleccionadoParaVisor.collectAsState()
-    val catalogoUiState by viewModel.catalogoUiState.collectAsState()
+    val todosLosLibros by viewModel.todosLosLibros.collectAsState()
     val isOnline by viewModel.isOnline.collectAsState()
     val isSincronizando by viewModel.isSincronizando.collectAsState()
     val currentThemeMode by viewModel.themeMode.collectAsState()
@@ -144,6 +144,12 @@ fun BibliotecaApp(
 
     var showRegistroScreen by remember { mutableStateOf(false) }
 
+    LaunchedEffect(usuarioActual) {
+        if (usuarioActual != null) {
+            showRegistroScreen = false
+        }
+    }
+
     // SI NO HAY USUARIO AUTENTICADO -> MOSTRAR PANTALLA DE LOGIN O REGISTRO
     if (usuarioActual == null) {
         if (showRegistroScreen) {
@@ -172,7 +178,8 @@ fun BibliotecaApp(
                 AppDestination.CATALOGO,
                 AppDestination.SOLICITUDES,
                 AppDestination.PRESTAMOS,
-                AppDestination.DASHBOARD
+                AppDestination.DASHBOARD,
+                AppDestination.PERFIL
             )
         } else {
             listOf(
@@ -213,7 +220,7 @@ fun BibliotecaApp(
                                     AppDestination.SOLICITUDES -> "Gestión de Solicitudes"
                                     AppDestination.PRESTAMOS -> if (esBibliotecario) "Gestión de Préstamos" else "Mis Préstamos"
                                     AppDestination.DASHBOARD -> "Panel Institucional UNAMAD"
-                                    AppDestination.PERFIL -> "Mi Carnet de Lector"
+                                    AppDestination.PERFIL -> if (esBibliotecario) "Mi Perfil Institucional" else "Mi Carnet de Lector"
                                 },
                                 fontWeight = FontWeight.Bold,
                                 fontSize = 16.sp,
@@ -450,17 +457,16 @@ fun BibliotecaApp(
         if (isPrestamoDialogOpen && esBibliotecario) {
             NuevoPrestamoDialog(
                 libroPreseleccionado = libroSeleccionadoParaPrestamo,
-                librosDisponibles = catalogoUiState.libros,
+                librosDisponibles = todosLosLibros,
                 onDismiss = { viewModel.cerrarDialogoPrestamo() },
                 onRegistrar = { libroId, nombre, codigo, carrera, telefono, dias, notas ->
-                    val fechaEstimada = System.currentTimeMillis() + (dias.toLong() * 24L * 60 * 60 * 1000)
                     viewModel.registrarPrestamo(
                         libroId = libroId,
                         nombreLector = nombre,
                         codigoLector = codigo,
                         carreraOArea = carrera,
                         telefonoLector = telefono,
-                        fechaDevolucionEstimada = fechaEstimada,
+                        diasPrestamo = dias,
                         notas = notas
                     )
                 }

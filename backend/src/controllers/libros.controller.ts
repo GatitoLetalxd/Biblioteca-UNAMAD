@@ -1,4 +1,5 @@
 import { Request, Response, NextFunction } from 'express';
+import * as fs from 'fs';
 import { LibrosService } from '../services/libros.service';
 import { calcularSha256YTamano } from '../middlewares/upload.middleware';
 import { AppError } from '../middlewares/error.middleware';
@@ -57,6 +58,9 @@ export class LibrosController {
         data: nuevoLibro
       });
     } catch (error) {
+      if (req.file?.path && fs.existsSync(req.file.path)) {
+        fs.unlinkSync(req.file.path);
+      }
       next(error);
     }
   }

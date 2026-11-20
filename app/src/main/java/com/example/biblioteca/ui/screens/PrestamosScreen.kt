@@ -66,6 +66,8 @@ import com.example.biblioteca.ui.components.SwipeableLoanCard
 import com.example.biblioteca.ui.theme.AmberAccent
 import com.example.biblioteca.ui.theme.StatusAvailableBg
 import com.example.biblioteca.ui.theme.StatusAvailableText
+import com.example.biblioteca.ui.theme.StatusLoanBg
+import com.example.biblioteca.ui.theme.StatusLoanText
 import com.example.biblioteca.ui.theme.StatusOutBg
 import com.example.biblioteca.ui.theme.StatusOutText
 
@@ -202,15 +204,15 @@ fun PrestamosScreen(
                         .fillMaxWidth()
                         .padding(horizontal = 16.dp, vertical = 8.dp)
                         .clip(RoundedCornerShape(12.dp))
-                        .background(Color(0xFFFEF2F2))
-                        .border(1.dp, Color(0xFFFCA5A5), RoundedCornerShape(12.dp))
+                        .background(StatusOutBg)
+                        .border(1.dp, MaterialTheme.colorScheme.error.copy(alpha = 0.4f), RoundedCornerShape(12.dp))
                         .padding(12.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Icon(
                         imageVector = Icons.Default.Warning,
                         contentDescription = null,
-                        tint = Color(0xFFDC2626),
+                        tint = StatusOutText,
                         modifier = Modifier.size(20.dp)
                     )
                     Spacer(modifier = Modifier.width(8.dp))
@@ -220,7 +222,7 @@ fun PrestamosScreen(
                         else
                             "Atención: Tienes ${uiState.totalVencidos} préstamo(s) con fecha límite vencida.",
                         fontSize = 12.sp,
-                        color = Color(0xFF991B1B),
+                        color = StatusOutText,
                         fontWeight = FontWeight.Medium
                     )
                 }
@@ -401,7 +403,7 @@ fun SolicitudStudentCard(
                 Surface(
                     shape = RoundedCornerShape(50),
                     color = when (solicitud.estado) {
-                        EstadoSolicitud.PENDIENTE -> Color(0xFFFEF3C7)
+                        EstadoSolicitud.PENDIENTE -> StatusLoanBg
                         EstadoSolicitud.APROBADA -> StatusAvailableBg
                         EstadoSolicitud.RECHAZADA -> StatusOutBg
                         EstadoSolicitud.CANCELADA -> MaterialTheme.colorScheme.surface
@@ -409,7 +411,7 @@ fun SolicitudStudentCard(
                 ) {
                     Text(
                         text = when (solicitud.estado) {
-                            EstadoSolicitud.PENDIENTE -> "⏳ En Revisión"
+                            EstadoSolicitud.PENDIENTE -> "En Revisión"
                             EstadoSolicitud.APROBADA -> "Aprobada"
                             EstadoSolicitud.RECHAZADA -> "Rechazada"
                             EstadoSolicitud.CANCELADA -> "Cancelada"
@@ -417,7 +419,7 @@ fun SolicitudStudentCard(
                         fontSize = 11.sp,
                         fontWeight = FontWeight.Bold,
                         color = when (solicitud.estado) {
-                            EstadoSolicitud.PENDIENTE -> Color(0xFFB45309)
+                            EstadoSolicitud.PENDIENTE -> StatusLoanText
                             EstadoSolicitud.APROBADA -> StatusAvailableText
                             EstadoSolicitud.RECHAZADA -> StatusOutText
                             EstadoSolicitud.CANCELADA -> MaterialTheme.colorScheme.onSurfaceVariant
@@ -441,7 +443,7 @@ fun SolicitudStudentCard(
             when (solicitud.estado) {
                 EstadoSolicitud.PENDIENTE -> {
                     Surface(
-                        color = Color(0xFFFEF3C7).copy(alpha = 0.5f),
+                        color = StatusLoanBg,
                         shape = RoundedCornerShape(8.dp),
                         modifier = Modifier.fillMaxWidth()
                     ) {
@@ -449,14 +451,14 @@ fun SolicitudStudentCard(
                             Icon(
                                 imageVector = Icons.Default.Info,
                                 contentDescription = null,
-                                tint = Color(0xFFB45309),
+                                tint = StatusLoanText,
                                 modifier = Modifier.size(16.dp)
                             )
                             Spacer(modifier = Modifier.width(8.dp))
                             Text(
                                 text = "Tu solicitud está en revisión por el bibliotecario. Plazo pedido: ${solicitud.diasSolicitados} días.",
                                 fontSize = 11.sp,
-                                color = Color(0xFF92400E)
+                                color = StatusLoanText
                             )
                         }
                     }

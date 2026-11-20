@@ -40,6 +40,8 @@ import androidx.compose.ui.unit.sp
 import com.example.biblioteca.ui.theme.AmberAccent
 import com.example.biblioteca.ui.theme.StatusAvailableBg
 import com.example.biblioteca.ui.theme.StatusAvailableText
+import com.example.biblioteca.ui.theme.StatusLoanBg
+import com.example.biblioteca.ui.theme.StatusLoanText
 
 
 import com.example.biblioteca.ui.viewmodel.BibliotecaViewModel
@@ -141,20 +143,20 @@ fun ReportesDialog(
                             // Recaudado por multas
                             Card(
                                 shape = RoundedCornerShape(12.dp),
-                                colors = CardDefaults.cardColors(containerColor = Color(0xFFFEF3C7)),
+                                colors = CardDefaults.cardColors(containerColor = StatusLoanBg),
                                 modifier = Modifier.weight(1f)
                             ) {
                                 Column(modifier = Modifier.padding(10.dp)) {
                                     Text(
                                         text = "Recaudado Multas",
                                         fontSize = 10.sp,
-                                        color = Color(0xFF92400E)
+                                        color = StatusLoanText
                                     )
                                     Text(
                                         text = "S/. ${String.format(Locale.US, "%.2f", reporte.totalRecaudadoMultas)}",
                                         fontSize = 18.sp,
                                         fontWeight = FontWeight.Black,
-                                        color = Color(0xFFB45309)
+                                        color = StatusLoanText
                                     )
                                 }
                             }

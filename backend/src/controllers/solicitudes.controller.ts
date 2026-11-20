@@ -36,7 +36,11 @@ export class SolicitudesController {
 
   async listar(req: Request, res: Response, next: NextFunction) {
     try {
-      const estado = req.query.estado as EstadoSolicitud | undefined;
+      const rawEstado = req.query.estado as string | undefined;
+      if (rawEstado !== undefined && !Object.values(EstadoSolicitud).includes(rawEstado as EstadoSolicitud)) {
+        throw new AppError('Estado de filtro inválido para solicitudes', 400);
+      }
+      const estado = rawEstado as EstadoSolicitud | undefined;
       const result = await solicitudesService.listarSolicitudes(estado);
       res.status(200).json({
         success: true,

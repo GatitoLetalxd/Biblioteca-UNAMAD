@@ -876,13 +876,13 @@ fun SwipeableLoanCard(
                     Icon(
                         imageVector = Icons.Default.CheckCircle,
                         contentDescription = "Devolver",
-                        tint = Color.White,
+                        tint = MaterialTheme.colorScheme.onPrimary,
                         modifier = Modifier.size(28.dp)
                     )
                     Spacer(modifier = Modifier.width(10.dp))
                     Text(
                         text = "Desliza para Devolver",
-                        color = Color.White,
+                        color = MaterialTheme.colorScheme.onPrimary,
                         fontWeight = FontWeight.Bold,
                         fontSize = 14.sp
                     )

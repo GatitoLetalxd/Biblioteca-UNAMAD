@@ -33,6 +33,7 @@ import com.example.biblioteca.model.RolUsuario
 import com.example.biblioteca.model.SolicitudPrestamo
 import com.example.biblioteca.model.Usuario
 import com.example.biblioteca.ui.theme.ThemeMode
+import com.example.biblioteca.util.PasswordHasher
 import com.example.biblioteca.util.PdfUrlResolver
 import com.google.gson.Gson
 import kotlinx.coroutines.flow.Flow
@@ -95,13 +96,13 @@ class BibliotecaRepository(
                     activo = userDto.activo
                 )
 
-                // Guardar en SessionManager y Room
+                // Guardar en SessionManager y Room (hash SHA-256 local)
                 sessionManager.guardarSesion(usuario, token)
                 usuarioDao.insertUsuario(
                     UsuarioEntity(
                         id = usuario.id,
                         codigo = usuario.codigo,
-                        password = cleanPassword,
+                        password = PasswordHasher.hash(cleanPassword),
                         nombre = usuario.nombre,
                         apellidos = usuario.apellidos,
                         carreraOArea = usuario.carreraOArea,
@@ -112,8 +113,9 @@ class BibliotecaRepository(
                     )
                 )
 
-                // Disparar sincronización de libros en segundo plano
+                // Sincronizar catálogo y registros operativos desde el VPS
                 sincronizarLibros()
+                sincronizarDatosOperativos(usuario)
 
                 return Result.success(usuario)
             } else {
@@ -125,9 +127,11 @@ class BibliotecaRepository(
             Log.w("BibliotecaRepo", "Fallo de red al autenticar contra VPS, verificando caché Room: ${e.message}")
         }
 
-        // Fallback Offline: Buscar en Room local
-        val usuarioEntity = usuarioDao.autenticar(cleanCodigo, cleanPassword)
-            ?: return Result.failure(Exception("Sin conexión al servidor y credenciales no guardadas localmente"))
+        // Fallback Offline: Buscar usuario en Room y verificar hash local
+        val usuarioEntity = usuarioDao.getUsuarioByCodigo(cleanCodigo)
+        if (usuarioEntity == null || !PasswordHasher.verify(cleanPassword, usuarioEntity.password)) {
+            return Result.failure(Exception("Sin conexión al servidor o credenciales no válidas localmente"))
+        }
 
         if (!usuarioEntity.activo) {
             return Result.failure(Exception("Esta cuenta de usuario se encuentra inhabilitada"))
@@ -183,7 +187,7 @@ class BibliotecaRepository(
                     UsuarioEntity(
                         id = usuario.id,
                         codigo = usuario.codigo,
-                        password = password.trim(),
+                        password = PasswordHasher.hash(password.trim()),
                         nombre = usuario.nombre,
                         apellidos = usuario.apellidos,
                         carreraOArea = usuario.carreraOArea,
@@ -195,6 +199,7 @@ class BibliotecaRepository(
                 )
 
                 sincronizarLibros()
+                sincronizarDatosOperativos(usuario)
                 return Result.success(usuario)
             } else {
                 val errorMsg = extraerMensajeError(response.errorBody()?.string())
@@ -262,7 +267,8 @@ class BibliotecaRepository(
                         ubicacion = dto.ubicacion,
                         archivoUrl = pdfUrl,
                         tamanoMb = dto.tamanoMb,
-                        portadaUrl = dto.portadaUrl ?: resolverPortadaLocal(dto.id, dto.categoria)
+                        portadaUrl = dto.portadaUrl?.takeIf { it.isNotBlank() }
+                            ?: resolverPortadaLocal(dto.isbn, dto.titulo)
                     )
                 }
 
@@ -276,36 +282,205 @@ class BibliotecaRepository(
         return Result.failure(Exception("No se pudo conectar con el servidor"))
     }
 
-    private fun resolverPortadaLocal(id: Long, categoria: String): String {
-        return when (id) {
-            1L -> "portada_pressman"
-            2L -> "portada_ecosistemas"
-            3L -> "portada_lafore"
-            4L -> "portada_silberschatz"
-            5L -> "portada_tanenbaum"
-            6L -> "portada_biodiversidad"
-            7L -> "portada_sampieri"
-            else -> "" // Portada editorial dinámica con título y autor reales
+    /**
+     * Sincroniza solicitudes, préstamos y multas desde el VPS según el rol autenticado.
+     */
+    suspend fun sincronizarDatosOperativos(usuario: Usuario): Result<Unit> {
+        if (sessionManager.getAuthToken().isNullOrBlank()) {
+            return Result.failure(Exception("No hay token JWT activo para sincronizar datos operativos"))
+        }
+
+        return try {
+            val validLibroIds = libroDao.getAllLibroIds().toSet()
+
+            val solicitudesResp = if (usuario.esBibliotecario) {
+                apiService.getSolicitudes()
+            } else {
+                apiService.getMisSolicitudes()
+            }
+            if (solicitudesResp.isSuccessful && solicitudesResp.body()?.data != null) {
+                val entities = solicitudesResp.body()!!.data!!
+                    .filter { it.libroId in validLibroIds }
+                    .map { dto ->
+                        SolicitudPrestamoEntity(
+                            id = dto.id,
+                            usuarioId = dto.usuarioId,
+                            libroId = dto.libroId,
+                            codigoEstudiante = dto.codigoEstudiante,
+                            nombreEstudiante = dto.nombreEstudiante,
+                            carreraEstudiante = dto.carreraEstudiante,
+                            telefonoEstudiante = dto.telefonoEstudiante,
+                            fechaSolicitud = parseDateMillis(dto.fechaSolicitud),
+                            estado = dto.estado,
+                            motivoRechazo = dto.motivoRechazo,
+                            fechaRespuesta = dto.fechaRespuesta?.let { parseDateMillis(it) },
+                            diasSolicitados = dto.diasSolicitados,
+                            notas = dto.notas ?: ""
+                        )
+                    }
+                if (entities.isNotEmpty()) {
+                    solicitudPrestamoDao.insertAll(entities)
+                }
+            }
+
+            val prestamosResp = if (usuario.esBibliotecario) {
+                apiService.getPrestamos()
+            } else {
+                apiService.getMisPrestamos()
+            }
+            if (prestamosResp.isSuccessful && prestamosResp.body()?.data != null) {
+                val entities = prestamosResp.body()!!.data!!
+                    .filter { it.libroId in validLibroIds }
+                    .map { dto ->
+                        PrestamoEntity(
+                            id = dto.id,
+                            libroId = dto.libroId,
+                            nombreLector = dto.nombreLector,
+                            codigoLector = dto.codigoLector,
+                            carreraOArea = dto.carreraOArea,
+                            telefonoLector = dto.telefonoLector ?: "",
+                            fechaPrestamo = parseDateMillis(dto.fechaPrestamo),
+                            fechaDevolucionEstimada = parseDateMillis(dto.fechaDevolucionEstimada),
+                            fechaDevolucionReal = dto.fechaDevolucionReal?.let { parseDateMillis(it) },
+                            estado = dto.estado,
+                            notas = dto.notas ?: ""
+                        )
+                    }
+                if (entities.isNotEmpty()) {
+                    prestamoDao.insertAll(entities)
+                }
+            }
+
+            val validPrestamoIds = prestamoDao.getAllPrestamoIds().toSet()
+            val remoteMultas: List<MultaRemoteDto>? = if (usuario.esBibliotecario) {
+                val multasResp = apiService.getMultas()
+                if (multasResp.isSuccessful) multasResp.body()?.data?.multas else null
+            } else {
+                val solvenciaResp = apiService.getMiSolvencia()
+                if (solvenciaResp.isSuccessful) solvenciaResp.body()?.data?.multas else null
+            }
+
+            if (remoteMultas != null) {
+                val entities = remoteMultas
+                    .filter { it.prestamoId in validPrestamoIds }
+                    .map { dto ->
+                        MultaEntity(
+                            id = dto.id,
+                            prestamoId = dto.prestamoId,
+                            usuarioId = dto.usuarioId,
+                            codigoEstudiante = dto.codigoEstudiante,
+                            nombreEstudiante = dto.nombreEstudiante,
+                            tituloLibro = dto.tituloLibro,
+                            diasRetraso = dto.diasRetraso,
+                            montoTotal = dto.montoTotal,
+                            estado = dto.estado,
+                            fechaGeneracion = parseDateMillis(dto.fechaGeneracion),
+                            fechaPago = dto.fechaPago?.let { parseDateMillis(it) },
+                            observaciones = dto.observaciones ?: ""
+                        )
+                    }
+                if (entities.isNotEmpty()) {
+                    multaDao.insertAll(entities)
+                }
+            }
+
+            Result.success(Unit)
+        } catch (e: Exception) {
+            Log.w("BibliotecaRepo", "No se pudieron sincronizar datos operativos con VPS: ${e.message}")
+            Result.failure(e)
         }
     }
 
-    suspend fun guardarLibro(libro: Libro): Long {
-        val entity = LibroEntity.fromDomain(libro)
-        return if (libro.id == 0L) {
+    suspend fun guardarLibro(libro: Libro): Result<Long> {
+        val isbnSeguro = libro.isbn.trim().ifBlank { "UNAMAD-${System.currentTimeMillis()}" }
+        val ubicacionSegura = if (libro.formato == FormatoLibro.DIGITAL) {
+            "Repositorio Digital UNAMAD"
+        } else {
+            libro.ubicacion.trim().ifBlank { "Estante General UNAMAD" }
+        }
+        val portadaSegura = libro.portadaUrl.ifBlank {
+            resolverPortadaLocal(isbnSeguro, libro.titulo)
+        }
+
+        val request = CrearLibroManualRequest(
+            titulo = libro.titulo.trim(),
+            autor = libro.autor.trim(),
+            categoria = libro.categoria.trim(),
+            isbn = isbnSeguro,
+            formato = libro.formato.name,
+            ejemplaresTotales = libro.ejemplaresTotales,
+            ejemplaresDisponibles = libro.ejemplaresDisponibles,
+            ubicacion = ubicacionSegura,
+            archivoUrl = libro.archivoUrl.trim().ifBlank { null },
+            portadaUrl = portadaSegura.ifBlank { null },
+            resumen = libro.descripcion.trim().ifBlank { null }
+        )
+
+        try {
+            val response = if (libro.id == 0L) {
+                apiService.crearLibroManual(request)
+            } else {
+                apiService.actualizarLibro(libro.id, request)
+            }
+
+            if (response.isSuccessful && response.body()?.data != null) {
+                val dto = response.body()!!.data!!
+                val savedEntity = LibroEntity(
+                    id = dto.id,
+                    titulo = dto.titulo,
+                    autor = dto.autor,
+                    categoria = dto.categoria,
+                    isbn = dto.isbn,
+                    descripcion = dto.resumen ?: libro.descripcion,
+                    formato = dto.formato,
+                    ejemplaresTotales = dto.ejemplaresTotales,
+                    ejemplaresDisponibles = dto.ejemplaresDisponibles,
+                    ubicacion = dto.ubicacion,
+                    archivoUrl = dto.archivoUrl,
+                    tamanoMb = dto.tamanoMb,
+                    portadaUrl = dto.portadaUrl?.takeIf { it.isNotBlank() }
+                        ?: resolverPortadaLocal(dto.isbn, dto.titulo)
+                )
+                libroDao.insertLibro(savedEntity)
+                return Result.success(dto.id)
+            } else {
+                val errorMsg = extraerMensajeError(response.errorBody()?.string())
+                    ?: "No se pudo guardar el libro en el servidor (${response.code()})"
+                return Result.failure(Exception(errorMsg))
+            }
+        } catch (e: Exception) {
+            Log.w("BibliotecaRepo", "Fallo de red al guardar libro en VPS, usando caché Room: ${e.message}")
+        }
+
+        val entity = LibroEntity.fromDomain(
+            libro.copy(
+                isbn = isbnSeguro,
+                ubicacion = ubicacionSegura,
+                portadaUrl = portadaSegura
+            )
+        )
+        val localId = if (libro.id == 0L) {
             libroDao.insertLibro(entity)
         } else {
             libroDao.updateLibro(entity)
             libro.id
         }
+        return Result.success(localId)
     }
 
-    suspend fun eliminarLibro(libro: Libro) {
+    suspend fun eliminarLibro(libro: Libro): Result<Unit> {
         try {
-            apiService.deleteLibro(libro.id)
+            val response = apiService.deleteLibro(libro.id)
+            if (!response.isSuccessful) {
+                val errorMsg = extraerMensajeError(response.errorBody()?.string())
+                    ?: "No se pudo eliminar el libro en el servidor (${response.code()})"
+                return Result.failure(Exception(errorMsg))
+            }
         } catch (e: Exception) {
-            Log.w("BibliotecaRepo", "Eliminación remota falló: ${e.message}")
+            Log.w("BibliotecaRepo", "Eliminación remota sin conexión, procediendo localmente: ${e.message}")
         }
         libroDao.deleteLibro(LibroEntity.fromDomain(libro))
+        return Result.success(Unit)
     }
 
     // -------------------------------------------------------------------------
@@ -406,8 +581,17 @@ class BibliotecaRepository(
             Log.w("BibliotecaRepo", "Fallo de conexión al enviar solicitud al VPS: ${e.message}")
         }
 
-        // Fallback Local con verificación de solvencia en Room
-        val multasPendientes = multaDao.getMultasPendientesPorEstudiante(usuario.codigo)
+        // Fallback Local con verificación estricta de solvencia en Room
+        val multasPendientesCount = multaDao.countMultasPendientesDirect(usuario.codigo)
+        if (multasPendientesCount > 0) {
+            return Result.failure(Exception("Cuenta no solvente: Tienes $multasPendientesCount multa(s) pendiente(s) de pago en ventanilla."))
+        }
+
+        val prestamosVencidosCount = prestamoDao.countPrestamosVencidosDirect(usuario.codigo, System.currentTimeMillis())
+        if (prestamosVencidosCount > 0) {
+            return Result.failure(Exception("Cuenta no solvente: Tienes $prestamosVencidosCount préstamo(s) vencido(s) pendiente(s) de devolución."))
+        }
+
         val libro = libroDao.getLibroById(libroId)
             ?: return Result.failure(Exception("Libro no encontrado en catálogo"))
 
@@ -441,17 +625,26 @@ class BibliotecaRepository(
             val response = apiService.aprobarSolicitud(solicitudId)
             if (!response.isSuccessful) {
                 val msg = extraerMensajeError(response.errorBody()?.string())
-                Log.w("BibliotecaRepo", "Aprobación remota falló: $msg")
+                    ?: "No se pudo aprobar la solicitud en el servidor (${response.code()})"
+                return Result.failure(Exception(msg))
             }
         } catch (e: Exception) {
-            Log.w("BibliotecaRepo", "Error de red al aprobar en VPS: ${e.message}")
+            Log.w("BibliotecaRepo", "Error de red al aprobar en VPS, procesando localmente: ${e.message}")
         }
 
         val solicitud = solicitudPrestamoDao.getSolicitudById(solicitudId)
             ?: return Result.failure(Exception("Solicitud no encontrada"))
 
+        if (solicitud.estado != EstadoSolicitud.PENDIENTE.name) {
+            return Result.failure(Exception("La solicitud ya fue procesada anteriormente"))
+        }
+
         val libro = libroDao.getLibroById(solicitud.libroId)
             ?: return Result.failure(Exception("El libro solicitado ya no existe en el catálogo"))
+
+        if (libro.formato != FormatoLibro.DIGITAL.name && libro.ejemplaresDisponibles <= 0) {
+            return Result.failure(Exception("No hay ejemplares físicos disponibles para aprobar esta solicitud"))
+        }
 
         val now = System.currentTimeMillis()
         val plazoMillis = solicitud.diasSolicitados.toLong() * 24L * 60 * 60 * 1000
@@ -490,9 +683,14 @@ class BibliotecaRepository(
         }
 
         try {
-            apiService.rechazarSolicitud(solicitudId, RechazoRequest(motivoLimpio))
+            val response = apiService.rechazarSolicitud(solicitudId, RechazoRequest(motivoLimpio))
+            if (!response.isSuccessful) {
+                val msg = extraerMensajeError(response.errorBody()?.string())
+                    ?: "No se pudo rechazar la solicitud en el servidor (${response.code()})"
+                return Result.failure(Exception(msg))
+            }
         } catch (e: Exception) {
-            Log.w("BibliotecaRepo", "Error de red al rechazar en VPS: ${e.message}")
+            Log.w("BibliotecaRepo", "Error de red al rechazar en VPS, procesando localmente: ${e.message}")
         }
 
         solicitudPrestamoDao.actualizarEstado(
@@ -507,9 +705,14 @@ class BibliotecaRepository(
 
     suspend fun cancelarSolicitud(solicitudId: Long): Result<Unit> {
         try {
-            apiService.cancelarSolicitud(solicitudId)
+            val response = apiService.cancelarSolicitud(solicitudId)
+            if (!response.isSuccessful) {
+                val msg = extraerMensajeError(response.errorBody()?.string())
+                    ?: "No se pudo cancelar la solicitud en el servidor (${response.code()})"
+                return Result.failure(Exception(msg))
+            }
         } catch (e: Exception) {
-            Log.w("BibliotecaRepo", "Error de red al cancelar en VPS: ${e.message}")
+            Log.w("BibliotecaRepo", "Error de red al cancelar en VPS, procesando localmente: ${e.message}")
         }
 
         solicitudPrestamoDao.actualizarEstado(
@@ -551,9 +754,14 @@ class BibliotecaRepository(
 
     suspend fun cobrarMulta(multaId: Long): Result<Unit> {
         try {
-            apiService.cobrarMulta(multaId)
+            val response = apiService.cobrarMulta(multaId)
+            if (!response.isSuccessful) {
+                val msg = extraerMensajeError(response.errorBody()?.string())
+                    ?: "No se pudo registrar el cobro en el servidor (${response.code()})"
+                return Result.failure(Exception(msg))
+            }
         } catch (e: Exception) {
-            Log.w("BibliotecaRepo", "Error de red al cobrar en VPS: ${e.message}")
+            Log.w("BibliotecaRepo", "Error de red al cobrar en VPS, procesando localmente: ${e.message}")
         }
 
         multaDao.actualizarEstadoMulta(
@@ -569,9 +777,14 @@ class BibliotecaRepository(
         val motivoLimpio = motivo.trim().ifBlank { "Condonación autorizada por administración de biblioteca." }
 
         try {
-            apiService.condonarMulta(multaId, CondonarRequest(motivoLimpio))
+            val response = apiService.condonarMulta(multaId, CondonarRequest(motivoLimpio))
+            if (!response.isSuccessful) {
+                val msg = extraerMensajeError(response.errorBody()?.string())
+                    ?: "No se pudo condonar la multa en el servidor (${response.code()})"
+                return Result.failure(Exception(msg))
+            }
         } catch (e: Exception) {
-            Log.w("BibliotecaRepo", "Error de red al condonar en VPS: ${e.message}")
+            Log.w("BibliotecaRepo", "Error de red al condonar en VPS, procesando localmente: ${e.message}")
         }
 
         multaDao.actualizarEstadoMulta(
@@ -647,25 +860,84 @@ class BibliotecaRepository(
         codigoLector: String,
         carreraOArea: String,
         telefonoLector: String,
-        fechaDevolucionEstimada: Long,
+        diasPrestamo: Int = 7,
         notas: String
     ): Result<Long> {
+        val cleanCodigo = codigoLector.trim()
+        val cleanNombre = nombreLector.trim()
+        val cleanCarrera = carreraOArea.trim()
+        val cleanTelefono = telefonoLector.trim()
+        val cleanNotas = notas.trim()
+
+        // 1. Intentar registrar préstamo directo en el VPS
+        try {
+            val response = apiService.crearPrestamoDirecto(
+                PrestamoDirectoRequest(
+                    libroId = libroId,
+                    codigoLector = cleanCodigo,
+                    nombreLector = cleanNombre,
+                    carreraOArea = cleanCarrera,
+                    telefonoLector = cleanTelefono.ifBlank { null },
+                    diasPrestamo = diasPrestamo,
+                    notas = cleanNotas.ifBlank { null }
+                )
+            )
+            if (response.isSuccessful && response.body()?.data != null) {
+                val dto = response.body()!!.data!!
+                prestamoDao.insertPrestamo(
+                    PrestamoEntity(
+                        id = dto.id,
+                        libroId = dto.libroId,
+                        nombreLector = dto.nombreLector,
+                        codigoLector = dto.codigoLector,
+                        carreraOArea = dto.carreraOArea,
+                        telefonoLector = dto.telefonoLector ?: "",
+                        fechaPrestamo = parseDateMillis(dto.fechaPrestamo),
+                        fechaDevolucionEstimada = parseDateMillis(dto.fechaDevolucionEstimada),
+                        estado = dto.estado,
+                        notas = dto.notas ?: ""
+                    )
+                )
+                val libroLocal = libroDao.getLibroById(libroId)
+                if (libroLocal != null && libroLocal.formato != FormatoLibro.DIGITAL.name) {
+                    libroDao.decrementarStock(libroId)
+                }
+                return Result.success(dto.id)
+            } else {
+                val msg = extraerMensajeError(response.errorBody()?.string())
+                    ?: "No se pudo registrar el préstamo en el servidor (${response.code()})"
+                return Result.failure(Exception(msg))
+            }
+        } catch (e: Exception) {
+            Log.w("BibliotecaRepo", "Fallo de red al registrar préstamo en VPS, validando localmente: ${e.message}")
+        }
+
+        // 2. Fallback Offline en Room con verificación de disponibilidad y solvencia
         val libro = libroDao.getLibroById(libroId) ?: return Result.failure(Exception("Libro no encontrado"))
 
         if (libro.formato != FormatoLibro.DIGITAL.name && libro.ejemplaresDisponibles <= 0) {
             return Result.failure(Exception("No hay ejemplares disponibles para préstamo físico"))
         }
 
+        val now = System.currentTimeMillis()
+        if (multaDao.countMultasPendientesDirect(cleanCodigo) > 0) {
+            return Result.failure(Exception("Lector no solvente: tiene multas pendientes de pago."))
+        }
+        if (prestamoDao.countPrestamosVencidosDirect(cleanCodigo, now) > 0) {
+            return Result.failure(Exception("Lector no solvente: tiene préstamos vencidos sin devolver."))
+        }
+
+        val fechaDevolucionEstimada = now + (diasPrestamo.toLong() * 24L * 60 * 60 * 1000)
         val prestamo = PrestamoEntity(
             libroId = libroId,
-            nombreLector = nombreLector,
-            codigoLector = codigoLector,
-            carreraOArea = carreraOArea,
-            telefonoLector = telefonoLector,
-            fechaPrestamo = System.currentTimeMillis(),
+            nombreLector = cleanNombre,
+            codigoLector = cleanCodigo,
+            carreraOArea = cleanCarrera,
+            telefonoLector = cleanTelefono,
+            fechaPrestamo = now,
             fechaDevolucionEstimada = fechaDevolucionEstimada,
             estado = EstadoPrestamo.ACTIVO.name,
-            notas = notas
+            notas = cleanNotas
         )
 
         val id = prestamoDao.insertPrestamo(prestamo)
@@ -712,6 +984,10 @@ class BibliotecaRepository(
                 }
 
                 return Result.success(data.mensaje)
+            } else {
+                val msg = extraerMensajeError(response.errorBody()?.string())
+                    ?: "No se pudo registrar la devolución en el servidor (${response.code()})"
+                return Result.failure(Exception(msg))
             }
         } catch (e: Exception) {
             Log.w("BibliotecaRepo", "Devolución remota no disponible, procesando localmente en Room: ${e.message}")
@@ -738,23 +1014,39 @@ class BibliotecaRepository(
             val tarifaPorDia = 1.50
             val montoTotal = diasRetraso * tarifaPorDia
 
-            val libro = libroDao.getLibroById(libroId)
-            val tituloLibro = libro?.titulo ?: "Libro #$libroId"
+            val multaExistente = multaDao.getMultaByPrestamoId(prestamoId)
+            if (multaExistente != null) {
+                if (multaExistente.estado == EstadoMulta.PENDIENTE.name && diasRetraso > multaExistente.diasRetraso) {
+                    multaDao.insertMulta(
+                        multaExistente.copy(
+                            diasRetraso = diasRetraso,
+                            montoTotal = montoTotal,
+                            observaciones = "Actualizada automáticamente a $diasRetraso día(s) de retraso al registrar devolución."
+                        )
+                    )
+                    mensajeResultado = "Devolución con $diasRetraso día(s) de retraso. Multa actualizada a S/. ${String.format(Locale.US, "%.2f", montoTotal)}."
+                } else {
+                    mensajeResultado = "Devolución registrada con multa previa asociada (S/. ${String.format(Locale.US, "%.2f", multaExistente.montoTotal)})."
+                }
+            } else {
+                val libro = libroDao.getLibroById(libroId)
+                val tituloLibro = libro?.titulo ?: "Libro #$libroId"
 
-            val multaEntity = MultaEntity(
-                prestamoId = prestamoId,
-                usuarioId = 0,
-                codigoEstudiante = prestamo.codigoLector,
-                nombreEstudiante = prestamo.nombreLector,
-                tituloLibro = tituloLibro,
-                diasRetraso = diasRetraso,
-                montoTotal = montoTotal,
-                estado = EstadoMulta.PENDIENTE.name,
-                fechaGeneracion = now,
-                observaciones = "Generada automáticamente por $diasRetraso día(s) de retraso en devolución."
-            )
-            multaDao.insertMulta(multaEntity)
-            mensajeResultado = "Devolución con $diasRetraso día(s) de retraso. Se generó multa de S/. ${String.format(Locale.US, "%.2f", montoTotal)}."
+                val multaEntity = MultaEntity(
+                    prestamoId = prestamoId,
+                    usuarioId = 0,
+                    codigoEstudiante = prestamo.codigoLector,
+                    nombreEstudiante = prestamo.nombreLector,
+                    tituloLibro = tituloLibro,
+                    diasRetraso = diasRetraso,
+                    montoTotal = montoTotal,
+                    estado = EstadoMulta.PENDIENTE.name,
+                    fechaGeneracion = now,
+                    observaciones = "Generada automáticamente por $diasRetraso día(s) de retraso en devolución."
+                )
+                multaDao.insertMulta(multaEntity)
+                mensajeResultado = "Devolución con $diasRetraso día(s) de retraso. Se generó multa de S/. ${String.format(Locale.US, "%.2f", montoTotal)}."
+            }
         }
 
         return Result.success(mensajeResultado)
@@ -781,7 +1073,7 @@ class BibliotecaRepository(
         val totalLibrosDigitales = libros
             .count { it.formato == FormatoLibro.DIGITAL || it.formato == FormatoLibro.HIBRIDO }
 
-        val prestamosActivosCount = prestamos.count { it.estado == EstadoPrestamo.ACTIVO }
+        val prestamosActivosCount = prestamos.count { it.estado != EstadoPrestamo.DEVUELTO }
         val prestamosVencidosCount = prestamos.count { it.estado == EstadoPrestamo.VENCIDO }
         val totalDevueltosCount = prestamos.count { it.estado == EstadoPrestamo.DEVUELTO }
 
@@ -860,19 +1152,21 @@ class BibliotecaRepository(
     // INICIALIZACIÓN Y SINCRONIZACIÓN
     // -------------------------------------------------------------------------
 
-    suspend fun verificarYPrecargarDatos() {
-        try {
-            // Intentar primero sincronizar los 103 libros del VPS
+    suspend fun verificarYPrecargarDatos(): Boolean {
+        return try {
+            // Intentar primero sincronizar los libros del VPS
             val syncResult = sincronizarLibros()
             if (syncResult.isFailure && libroDao.getCountDirect() == 0) {
                 // Fallback offline si la base de datos está totalmente vacía
                 recargarDatosIniciales()
             }
+            syncResult.isSuccess
         } catch (e: Exception) {
             Log.e("BibliotecaRepo", "Error al verificar datos iniciales", e)
             if (libroDao.getCountDirect() == 0) {
                 recargarDatosIniciales()
             }
+            false
         }
     }
 
@@ -918,5 +1212,23 @@ class BibliotecaRepository(
 
     fun guardarThemeMode(mode: ThemeMode) {
         sessionManager.guardarThemeMode(mode)
+    }
+
+    companion object {
+        /** Resuelve el recurso drawable local oficial usando ISBN o título del libro. */
+        internal fun resolverPortadaLocal(isbn: String, titulo: String): String {
+            val cleanIsbn = isbn.trim()
+            val titLower = titulo.lowercase(Locale.ROOT)
+            return when {
+                cleanIsbn == "978-607-15-0314-5" || "ingeniería de software" in titLower || "ingenieria de software" in titLower -> "portada_pressman"
+                cleanIsbn == "978-612-4589-12-0" || "ecosistemas amazónicos" in titLower || "ecosistemas amazonicos" in titLower -> "portada_ecosistemas"
+                cleanIsbn == "978-0672324536" || "estructuras de datos" in titLower -> "portada_lafore"
+                cleanIsbn == "978-0073523323" || "bases de datos: diseño" in titLower || "bases de datos: diseno" in titLower -> "portada_silberschatz"
+                cleanIsbn == "978-612-4589-33-5" || "biodiversidad y fauna" in titLower -> "portada_biodiversidad"
+                cleanIsbn == "978-0307474728" || "cien años de soledad" in titLower -> "portada_marquez"
+                cleanIsbn == "978-1456223960" || "metodología de la investigación científica" in titLower -> "portada_sampieri"
+                else -> "" // Portada editorial dinámica con título y autor reales
+            }
+        }
     }
 }

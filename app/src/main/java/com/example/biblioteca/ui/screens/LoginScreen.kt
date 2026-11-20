@@ -200,7 +200,7 @@ fun LoginScreen(
                         value = loginState.codigo,
                         onValueChange = { viewModel.onLoginCodigoChange(it) },
                         label = { Text("Código Universitario / ID") },
-                        placeholder = { Text("Ej: 2023-04510 o BIBLIO-01") },
+                        placeholder = { Text("Ej: 20230451 o BIBLIO-01") },
                         leadingIcon = {
                             Icon(
                                 imageVector = Icons.Default.Badge,
