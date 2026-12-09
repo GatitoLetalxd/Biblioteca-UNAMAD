@@ -9,16 +9,17 @@
 
 ## 1. Características Principales
 
-1. **Gestión de Roles Segregada (3 Roles):**
-   - **`ESTUDIANTE`:** Autoregistro público obligatorio con código universitario de **8 dígitos numéricos** (sin DNI), primer nombre, primer apellido, carrera UNAMAD y teléfono. Auto-asignación de correo `{codigo}@unamad.edu.pe`.
+1. **Gestión de Roles Segregada (3 Roles), OAuth y Recuperación OTP:**
+   - **`ESTUDIANTE`:** Autoregistro público con código universitario de **8 dígitos numéricos** (sin DNI), primer nombre, primer apellido, carrera UNAMAD, teléfono y **correo real único**; o alta/inicio guiado con **Google OAuth 2.0** (`google-auth-library`).
+   - **Recuperación OTP SMTP:** Generación y validación de códigos de 6 dígitos con hash SHA-256 (15 min, máx. 5 intentos) enviados vía `nodemailer`.
    - **`BIBLIOTECARIO`:** Gestión de ventanilla, préstamos, devoluciones físicas, cobranza de mora y catálogo.
-   - **`ADMIN`:** Superusuario institucional. Único con permisos para crear y gestionar cuentas de `BIBLIOTECARIO` y nuevos `ADMIN`.
+   - **`ADMIN`:** Superusuario institucional. Único con permisos para crear personal (`BIBLIOTECARIO`/`ADMIN`), buscar cuentas, emitir claves temporales (`UN-XXXXXX`) y corregir correos.
 2. **Almacenamiento Referenciado (Cero Blobs en BD):**
    - Los archivos binarios en formato PDF residen en el sistema de archivos (`storage/libros/`).
    - PostgreSQL únicamente almacena metadatos, tamaño en MB, hash **SHA-256** y la URL relativa.
    - Endpoint con `multer` para subir nuevos libros que calcula automáticamente el hash SHA-256 y tamaño en MB.
-3. **Acervo Inicial de 100 Libros Digitales:**
-   - Incluye catálogo inicial con **100 libros completos en PDF** distribuidos en 5 áreas: Literatura, Cuentos, Ingeniería de Sistemas, Inteligencia Artificial y Ciencias Ambientales/Amazonía.
+3. **Catálogo Productivo Verificado:**
+   - Incluye catálogo semilla de **100 libros completos en PDF** (5 áreas) más títulos físicos/híbridos institucionales, alcanzando **104 títulos (103 PDFs verificados)** en producción.
 4. **Candado de Solvencia:**
    - Bloqueo automático de solicitudes físicas si el estudiante tiene multas impagas o libros vencidos no devueltos.
 5. **Cálculo Automático de Mora:**
@@ -136,6 +137,18 @@ JWT_EXPIRES_IN="7d"
 TARIFA_MORA_POR_DIA=1.50
 STORAGE_DIR="./storage/libros"
 CORS_ORIGIN="*"
+
+# Google OAuth 2.0 (ID de cliente web de Google Cloud Console)
+GOOGLE_CLIENT_ID=""
+
+# Correo SMTP para códigos OTP de recuperación de contraseña
+SMTP_HOST="smtp.gmail.com"
+SMTP_PORT=587
+SMTP_SECURE=false
+SMTP_USER="tu-correo@gmail.com"
+SMTP_PASS="tu-contrasena-de-aplicacion"
+SMTP_FROM="Biblioteca Central UNAMAD <no-reply@unamad.edu.pe>"
+OTP_EXPIRES_MINUTES=15
 ```
 Guarda y sal con `Ctrl + O`, `Enter` y `Ctrl + X`.
 

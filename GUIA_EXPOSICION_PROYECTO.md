@@ -11,11 +11,12 @@ Esta guía contiene la explicación estructurada de la arquitectura, componentes
 | **Lenguaje de Programación** | Kotlin 2.2+ | Lenguaje moderno, conciso y null-safe para desarrollo nativo Android. |
 | **Framework de Interfaz (UI)** | Jetpack Compose + Material 3 | UI declarativa, reactiva, con sistema adaptativo de colores (Claro / Oscuro Obsidian). |
 | **Patrón Arquitectural** | MVVM + Repository Pattern | Separación estricta de responsabilidades y *Single Source of Truth* (SSOT). |
-| **Persistencia Local** | Room Database (SQLite) | Almacenamiento local seguro con consultas reactivas mediante `Flow`. |
-| **Consumo de Servicios Web** | Retrofit 2 + OkHttp 3 | Cliente REST HTTP para sincronización remota con el servidor VPS. |
+| **Persistencia Local** | Room Database v7 (SQLite) | Almacenamiento local seguro con caché Offline-First y consultas reactivas mediante `Flow`. |
+| **Consumo de Servicios Web** | Retrofit 2 + OkHttp 3 | Cliente REST HTTP para sincronización remota con el servidor VPS y caché de PDFs. |
+| **Identidad y Lectura Nativa** | Google OAuth 2.0 + `PdfRenderer` | Inicio de sesión federado (Play Services Auth / Credential Manager) y renderizado nativo de PDFs sin depender de WebView. |
 | **Asincronía y Concurrencia** | Kotlin Coroutines + StateFlow | Procesamiento en segundo plano sin bloquear el hilo principal (UI Thread). |
 | **Carga de Imágenes** | Coil Compose | Carga asíncrona y almacenamiento en caché de portadas de libros. |
-| **Backend de Respaldo** | Node.js + Express + TypeScript + Prisma ORM | API RESTful centralizada conectada a base de datos relacional. |
+| **Backend de Respaldo** | Node.js + Express + TypeScript + Prisma ORM + Nodemailer | API RESTful centralizada en PostgreSQL 16 con verificación OAuth 2.0 y envío SMTP de códigos OTP. |
 
 ---
 
@@ -37,13 +38,14 @@ flowchart TD
     subgraph Data ["Capa de Datos (Persistencia y Red)"]
         C -->|Lectura / Escritura Reactiva| D[("Room Database<br/>SQLite Local")]
         C <-->|Sincronización Bidireccional| E["Retrofit API Service<br/>(Node.js / VPS)"]
+        F["Google OAuth + SMTP OTP<br/>(Auth Segura)"]
         D -.->|Flow continuo de datos| C
     end
 ```
 
 > [!IMPORTANT]
 > **Punto clave para la exposición:** Cuando el jurado pregunte: *"¿Qué sucede si el estudiante pierde la conexión a internet en el campus?"*, la respuesta técnica es:  
-> *"La app lee y escribe inmediatamente en la base de datos local SQLite mediante Room. Cuando la conexión se restablece, el repositorio sincroniza las transacciones con el servidor central mediante Retrofit de forma transparente y sin bloquear la experiencia del usuario."*
+> *"La app lee y escribe inmediatamente en la base de datos local SQLite mediante Room v7 (Offline-First) y guarda los PDFs consultados en caché de disco. Cuando la conexión se restablece, el repositorio sincroniza los 104 títulos paginados y transacciones con el servidor central mediante Retrofit."*
 
 ---
 
@@ -53,18 +55,25 @@ Todo el código fuente Android reside en `app/src/main/java/com/example/bibliote
 
 ```
 app/src/main/java/com/example/biblioteca/
+├── BibliotecaApplication.kt             <-- Contenedor de inyección y base Room v7
 ├── MainActivity.kt                      <-- Punto de entrada de la actividad Android
 ├── model/                               <-- Modelos de dominio y enumeradores
 │   ├── Enums.kt
 │   └── Models.kt
+├── util/                                <-- Utilidades transversales
+│   ├── GoogleAuthHelper.kt              <-- Google OAuth (GoogleSignInActivity + Credential Manager)
+│   ├── PasswordHasher.kt                <-- Hash local SHA-256 con salt
+│   └── PdfUrlResolver.kt                <-- Normalización HTTPS de URLs relativas de PDF
 ├── data/
-│   ├── local/                           <-- Persistencia local (Room & Sesión)
+│   ├── local/                           <-- Persistencia local (Room v7 & Sesión)
 │   │   ├── BibliotecaDatabase.kt
 │   │   ├── dao/Daos.kt
 │   │   ├── entity/Entities.kt
 │   │   └── session/SessionManager.kt
 │   ├── remote/                          <-- Servicios REST y red
-│   │   └── api/BibliotecaApiService.kt
+│   │   ├── ApiClient.kt
+│   │   ├── api/BibliotecaApiService.kt
+│   │   └── dto/ApiModels.kt
 │   └── repository/                      <-- Repositorio (SSOT)
 │       └── BibliotecaRepository.kt
 ├── ui/
@@ -76,7 +85,7 @@ app/src/main/java/com/example/biblioteca/
 │   │   └── BibliotecaApp.kt
 │   ├── viewmodel/                       <-- Estado de la UI y lógica de presentación
 │   │   └── BibliotecaViewModel.kt
-│   ├── screens/                         <-- Pantallas completas de la aplicación
+│   ├── screens/                         <-- 8 pantallas completas de la aplicación
 │   │   ├── CatalogoScreen.kt
 │   │   ├── PrestamosScreen.kt
 │   │   ├── GestionSolicitudesScreen.kt
@@ -85,16 +94,18 @@ app/src/main/java/com/example/biblioteca/
 │   │   ├── LoginScreen.kt
 │   │   ├── RegistroEstudianteScreen.kt
 │   │   └── PanelInventarioDatabaseScreen.kt
-│   ├── dialogs/                         <-- Modales y ventanas interactivas
+│   ├── dialogs/                         <-- 8 archivos de modales especializados
 │   │   ├── Dialogs.kt                   <-- DigitalViewerDialog, RegistroLibro, NuevoPrestamo
 │   │   ├── GestionMultasDialog.kt
+│   │   ├── GestionUsuariosAdminDialog.kt <-- Restablecimiento y correo por Admin
+│   │   ├── RecuperarPasswordDialog.kt   <-- Recuperación OTP por correo (2 pasos)
+│   │   ├── SeguridadCuentaDialogs.kt    <-- Cambio de contraseña y correo en Perfil
 │   │   ├── ReportesDialog.kt
 │   │   ├── SolicitarPrestamoDialog.kt
 │   │   └── RechazoSolicitudDialog.kt
-│   ├── components/                      <-- Componentes atómicos reutilizables
-│   │   └── CommonComponents.kt
-│   └── util/
-│       └── PdfUrlResolver.kt            <-- Proxy y resolución de URLs de lectura PDF
+│   └── components/                      <-- Componentes reutilizables y visor PDF nativo
+│       ├── CommonComponents.kt
+│       └── NativePdfViewer.kt           <-- Renderizado PdfRenderer + caché local + zoom
 ```
 
 ---
@@ -110,11 +121,11 @@ app/src/main/java/com/example/biblioteca/
   Define las clases de datos puras de la aplicación: `Libro`, `Prestamo`, `SolicitudPrestamo`, `Multa`, `Usuario` y `ReporteInstitucional`.
 - **`Enums.kt`**:  
   Estados finitos del sistema que impiden errores tipográficos:
-  - `RolUsuario`: `ESTUDIANTE`, `BIBLIOTECARIO`, `ADMINISTRADOR`.
+  - `RolUsuario`: `ESTUDIANTE`, `BIBLIOTECARIO`, `ADMIN`.
   - `EstadoPrestamo`: `ACTIVO`, `DEVUELTO`, `VENCIDO`.
-  - `EstadoSolicitud`: `PENDIENTE`, `APROBADA`, `RECHAZADA`.
+  - `EstadoSolicitud`: `PENDIENTE`, `APROBADA`, `RECHAZADA`, `CANCELADA`.
   - `EstadoMulta`: `PENDIENTE`, `PAGADA`, `CONDONADA`.
-  - `FormatoLibro`: `FISICO`, `DIGITAL`, `AMBOS`.
+  - `FormatoLibro`: `FISICO`, `DIGITAL`, `HIBRIDO`.
 
 ### 4.3. Capa de Datos Local (`data/local/`)
 - **`Entities.kt`**:  
@@ -128,9 +139,8 @@ app/src/main/java/com/example/biblioteca/
 - **`BibliotecaRepository.kt`**:  
   Es el núcleo del negocio. Coordina la base de datos local y la API remota. Aplica reglas críticas como:
   - Reducción e incremento atómico de ejemplares disponibles al prestar o devolver.
-  - Cálculo automático de multas por mora (S/. 1.00 por día de retraso).
-  - Poblado inicial de datos semilla (*Seeding*) si la base de datos está vacía.
-  - Orquestación de sincronización con reintentos y tolerancia a fallos.
+  - Cálculo automático de multas por mora (**S/. 1.50 por día de retraso**).
+  - Sincronización multipágina del catálogo (104 títulos / 103 PDFs verificados) y respaldo en Room v7.
 
 ### 4.5. Capa de Presentación (`ui/viewmodel/` y `ui/navigation/`)
 - **`BibliotecaViewModel.kt`**:  
@@ -156,9 +166,13 @@ app/src/main/java/com/example/biblioteca/
 - **`LoginScreen.kt` y `RegistroEstudianteScreen.kt`**:  
   Flujo de acceso seguro con validación institucional y selección de escuelas profesionales oficiales de la UNAMAD.
 
-### 4.7. Diálogos y Modales Especializados (`ui/dialogs/`)
-- **`DigitalViewerDialog.kt` (en Dialogs.kt)**:  
-  Lector de libros digitales integrado en la app. Cuenta con selector de tipografía (Serif, Sans-serif, Monospace), selector de tamaño de fuente (12sp a 24sp), temas de lectura (Sepia, Papel cálido y Noche) y visor WebView alternativo para PDFs alojados en la nube.
+### 4.7. Diálogos y Modales Especializados (`ui/dialogs/` y `NativePdfViewer.kt`)
+- **`DigitalViewerDialog` (`Dialogs.kt`) + `NativePdfViewer.kt`**:  
+  Visor híbrido con dos modos: por defecto abre el **Visor PDF Oficial (`PdfRenderer` nativo de Android)** con descarga cacheada en disco, caché en memoria `LruCache`, renderizado seguro con `Mutex` y zoom interactivo (`- / +`); adicionalmente incluye un **Lector de Texto** offline (`Serif`, `Papel` / `Sepia` / `Noche`) y botones fijados en el pie (*Descargar Copia* / *Regresar al Catálogo*).
+- **`RecuperarPasswordDialog.kt` y `SeguridadCuentaDialogs.kt`**:  
+  Flujo autónomo de recuperación en 2 pasos por código OTP de 6 dígitos enviado por correo SMTP y modales en Perfil para actualizar contraseña o correo electrónico.
+- **`GestionUsuariosAdminDialog.kt`**:  
+  Permite al Administrador buscar cualquier cuenta, generar una contraseña temporal (`UN-XXXXXX`) con cambio obligatorio al iniciar sesión o corregir correos en ventanilla.
 - **`GestionMultasDialog.kt`**:  
   Módulo de finanzas para cobrar multas de lectores morosos o condonar sanciones autorizadas.
 - **`ReportesDialog.kt`**:  
@@ -179,9 +193,9 @@ app/src/main/java/com/example/biblioteca/
 > **Respuesta:**  
 > *"Jetpack Compose es el kit de herramientas declarativo moderno de Google para Android. Elimina la necesidad de acoplar archivos XML con `findViewById` o ViewBinding, reduce el código repetitivo en más de un 40% y permite que la interfaz sea una función pura del estado. Al actualizar un `StateFlow`, Compose solo recomopila las partes exactas de la UI que cambiaron, garantizando 60 a 120 FPS fluidos."*
 
-### P2: "¿Cómo se implementó la seguridad y la separación de roles en la aplicación?"
+### P2: "¿Cómo se implementó la seguridad, OAuth y recuperación de cuentas en la aplicación?"
 > **Respuesta:**  
-> *"La seguridad se implementó mediante el enumerador `RolUsuario` (`ESTUDIANTE` y `BIBLIOTECARIO`). El `BibliotecaApp.kt` evalúa dinámicamente el rol del usuario autenticado: los estudiantes solo tienen acceso al catálogo, sus préstamos personales y su carnet digital. Las pantallas administrativas, la gestión de inventario, aprobación de solicitudes y módulo de multas están restringidas tanto en la barra de navegación como en la lógica del ViewModel."*
+> *"La seguridad combina RBAC estricto en tres roles (`ESTUDIANTE`, `BIBLIOTECARIO`, `ADMIN`) con JWT firmado (7 días), `bcryptjs` en PostgreSQL y `PasswordHasher` SHA-256 en caché Room v7. Para evitar bloqueos institucionales, el estudiante registra su correo real y puede usar Google OAuth 2.0 (verificado en backend con `google-auth-library`) o recuperar su clave mediante códigos OTP de 6 dígitos enviados por SMTP con expiración de 15 minutos y límite de intentos. Además, tras detectar mediante depuración inalámbrica ADB en Xiaomi/HyperOS 3.0 que `CredentialChooserActivity` (`identitycredentials`) fallaba al iniciar, se implementó el flujo primario con `GoogleSignInActivity` (`play-services-auth`) asegurando compatibilidad entre fabricantes."*
 
 ### P3: "¿Cómo funciona el sistema de tema claro y oscuro y dónde se guarda?"
 > **Respuesta:**  
@@ -189,11 +203,15 @@ app/src/main/java/com/example/biblioteca/
 
 ### P4: "¿Cómo manejan los retrasos en la devolución de libros físicos?"
 > **Respuesta:**  
-> *"Cada préstamo tiene una fecha límite (`fechaDevolucionEsperada`). Diariamente o al momento de registrar la devolución en `BibliotecaRepository`, el sistema compara la fecha actual con la fecha esperada. Si hay retraso, genera una entidad `Multa` en estado `PENDIENTE` calculada a razón de S/. 1.00 por día de mora, bloqueando nuevos préstamos para ese alumno hasta su regularización o condonación."*
+> *"Cada préstamo tiene una fecha límite (`fechaDevolucionEstimada`). Al registrar la devolución, el backend (`prestamos.service.ts`) y el repositorio local comparan la fecha actual con la fecha límite. Si hay retraso, generan una única entidad `Multa` en estado `PENDIENTE` calculada a razón de S/. 1.50 por día de mora (`max(1, días) × 1.50`), activando el Candado de Solvencia (403 Forbidden) hasta su cobro o condonación documentada."*
 
-### P5: "¿Por qué no se utilizaron emojis en la interfaz gráfica?"
+### P5: "¿Por qué no se utilizaron emojis y por qué se reemplazó WebView por un visor PDF nativo?"
 > **Respuesta:**  
-> *"Los emojis de Unicode dependen del fabricante del dispositivo (Samsung, Xiaomi, Google Pixel, etc.) y suelen renderizarse con aspectos visuales inconsistentes o infantiles. Para otorgar una identidad institucional seria y profesional, se erradicaron al 100% los emojis y se reemplazaron por vectores de Material 3 (`Icons.Default.*` e `Icons.AutoMirrored.*`), asegurando una estética homogénea en cualquier versión de Android."*
+> *"Los emojis de Unicode varían según el fabricante y se sustituyeron al 100 % por vectores de Material 3 (`Icons.Default.*` e `Icons.AutoMirrored.*`). Asimismo, el visor de Google Docs en `WebView` dependía de servidores externos de terceros y generaba páginas en blanco en ciertos PDFs; al implementar `NativePdfViewer` sobre `android.graphics.pdf.PdfRenderer` con caché local de disco y `PdfUrlResolver` verificamos 103/103 PDFs funcionales incluso con conectividad intermitente."*
+
+### P6: "¿Cómo validan la calidad técnica del código fuente?"
+> **Respuesta:**  
+> *"El proyecto cuenta con compilación estricta TypeScript en backend (34 módulos `.ts`, 0 errores), compilación Kotlin Android (38 archivos `.kt`, AGP 9.4.1), 9 pruebas unitarias JUnit 4 aprobadas al 100 % (`BibliotecaLogicTest` + `ExampleUnitTest`), auditoría automatizada HTTP 206 de los 103 archivos PDF en producción y pruebas de extremo a extremo en emulador Android y teléfono físico Xiaomi 15T."*
 
 ---
 

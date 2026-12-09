@@ -3,7 +3,7 @@
 
 **Institución:** Universidad Nacional Amazónica de Madre de Dios (UNAMAD)  
 **Proyecto:** Aplicación Móvil de Biblioteca Universitaria y Repositorio Digital  
-**Versión del Sistema:** 2.5.0 (Producción / Room Database v6)  
+**Versión del Sistema:** 3.0.0 (Producción / Room Database v7)  
 **Patrón Arquitectónico:** Clean Architecture + MVVM + Unidirectional Data Flow (UDF)  
 
 ---
@@ -28,7 +28,7 @@ La aplicación móvil de la Biblioteca UNAMAD está diseñada siguiendo los prin
 ┌─────────────────────────────────┴────────────────────────────────┐
 │                      CAPA DE DATOS (Data)                        │
 │   BibliotecaRepository (SSOT) + SessionManager (SharedPreferences)│
-│            Room Database v6 (DAOs + Entities SQLite)             │
+│            Room Database v7 (DAOs + Entities SQLite)             │
 └──────────────────────────────────────────────────────────────────┘
 ```
 
@@ -49,18 +49,18 @@ El estado de la aplicación fluye en un solo sentido:
 
 ## 2. Capa de Datos (Data Layer)
 
-### 2.1. Persistencia Relacional con Room Database v6
+### 2.1. Persistencia Relacional con Room Database v7
 La base de datos local `biblioteca_unamad_db` utiliza **Room 2.7.2** con compilador **KSP**.
 
 #### Entidades SQLite:
-1. **`usuarios` (`UsuarioEntity`):** Contiene la información de autenticación institucional (contraseñas cacheadas con hash `SHA-256` con salt en local y `bcrypt` en servidor) y segregación por roles (`ESTUDIANTE`, `BIBLIOTECARIO`, `ADMIN`). El campo `codigo` posee índice único (`unique = true`).
+1. **`usuarios` (`UsuarioEntity`):** Contiene la información de autenticación (contraseñas cacheadas con hash `SHA-256` con salt en local y `bcrypt` en servidor), correo electrónico real, banderas `debeCambiarPassword` y `googleVinculado`, y segregación por roles (`ESTUDIANTE`, `BIBLIOTECARIO`, `ADMIN`). El campo `codigo` posee índice único (`unique = true`).
 2. **`libros` (`LibroEntity`):** Catálogo bibliográfico. Incluye control de ejemplares totales (`ejemplaresTotales`) y en estante (`ejemplaresDisponibles`), ubicación física y formatos (`FISICO`, `DIGITAL`, `HIBRIDO`).
 3. **`solicitudes_prestamo` (`SolicitudPrestamoEntity`):** Solicitudes de préstamos físicos con llaves foráneas indexadas hacia `libros(id)`, registrando plazo solicitado, estado y motivo de rechazo dictaminado.
 4. **`prestamos` (`PrestamoEntity`):** Préstamos físicos activos y devueltos. Llave foránea hacia `libros(id)`. Incluye fechas UNIX en milisegundos para cálculo de retraso.
 5. **`multas` (`MultaEntity`):** Registro de penalizaciones por mora. Llave foránea hacia `prestamos(id)`. Registra días de atraso, importe en soles, fecha de cobro y observaciones de condonación.
 
 ### 2.2. Estrategia de Migraciones de Base de Datos
-- **Evolución de esquema (`v1 → v6`):** La caché local `biblioteca_unamad_db` utiliza `fallbackToDestructiveMigration(dropAllTables = true)` respaldada por sincronización directa con PostgreSQL (fuente maestra en producción) y re-siembra automática mediante `RoomDatabase.Callback.onCreate` / `populateInitialData`.
+- **Evolución de esquema (`v1 → v7`):** La caché local `biblioteca_unamad_db` utiliza `fallbackToDestructiveMigration(dropAllTables = true)` respaldada por sincronización directa con PostgreSQL (fuente maestra en producción, que además incorpora la tabla `password_reset_tokens` para códigos OTP temporales) y re-siembra automática mediante `RoomDatabase.Callback.onCreate` / `populateInitialData`.
 
 ### 2.3. Seeding Inicial (`populateInitialData`)
 Al inicializar o recargar la base de datos de respaldo offline, se ejecutan de manera idempotente:
@@ -77,6 +77,7 @@ erDiagram
     USUARIOS ||--o{ SOLICITUDES_PRESTAMO : "emite"
     USUARIOS ||--o{ PRESTAMOS : "solicita"
     USUARIOS ||--o{ MULTAS : "incurre"
+    USUARIOS ||--o{ PASSWORD_RESET_TOKENS : "solicita OTP (PostgreSQL)"
     LIBROS ||--o{ SOLICITUDES_PRESTAMO : "es solicitado"
     LIBROS ||--o{ PRESTAMOS : "es prestado"
     PRESTAMOS ||--o| MULTAS : "genera por mora"
@@ -89,10 +90,21 @@ erDiagram
         TEXT apellidos "NOT NULL"
         TEXT carreraOArea "NOT NULL"
         TEXT telefono "NOT NULL"
-        TEXT email "NOT NULL"
-        TEXT rol "ESTUDIANTE | BIBLIOTECARIO"
+        TEXT email "UNIQUE, NOT NULL"
+        TEXT rol "ESTUDIANTE | BIBLIOTECARIO | ADMIN"
         INTEGER activo "BOOLEAN"
+        INTEGER debeCambiarPassword "BOOLEAN"
+        INTEGER googleVinculado "BOOLEAN"
         INTEGER fechaRegistro "UNIX TIMESTAMP"
+    }
+
+    PASSWORD_RESET_TOKENS {
+        INTEGER id PK "Solo servidor PostgreSQL"
+        INTEGER usuarioId FK "ref: usuarios.id"
+        TEXT codeHash "SHA-256(usuarioId:otp)"
+        DATETIME expiresAt "15 minutos"
+        INTEGER attempts "Max 5 intentos"
+        DATETIME usedAt "NULLABLE"
     }
 
     LIBROS {
@@ -321,7 +333,7 @@ sequenceDiagram
 
 ---
 
-### 6.3. Visor Digital Multi-capítulo y Descarga Offline de PDF
+### 6.3. Visor PDF Nativo (`PdfRenderer`), Caché Offline y Descarga de PDF
 
 ```mermaid
 sequenceDiagram
@@ -329,23 +341,26 @@ sequenceDiagram
     actor U as Usuario (Lector)
     participant UI as CatalogoScreen
     participant VD as DigitalViewerDialog
-    participant DM as DownloadManager / PdfDocument
-    participant FS as Almacenamiento Android (/sdcard/Download)
+    participant PV as NativePdfViewer (PdfRenderer)
+    participant Cache as Disco Cache (OkHttp + PDF)
+    participant DM as DownloadManager / FS
 
     U->>UI: Pulsa "Leer PDF" en un libro digital o híbrido
-    UI->>VD: Abre visor con multi-capítulo y controles de ambientación
-    U->>VD: Modifica tema visual (Papel / Sepia / Noche) o tamaño de letra (A-, A, A+)
-    VD->>VD: Aplica estilos tipográficos en tiempo real con scroll infinito
-    U->>VD: Pulsa "Descargar PDF"
-    VD->>VD: Sanitiza título eliminando ':', '/', '\', '?'
-    alt URL externa válida HTTP/HTTPS
-        VD->>DM: Encola descarga en DownloadManager de Android
-    else URL de prueba / Fallback Local
-        VD->>DM: Genera documento PDF formal mediante android.graphics.pdf.PdfDocument
-        DM->>FS: Escribe archivo .pdf sanitizado en directorio público de descargas
+    UI->>VD: Abre modal (Visor PDF Oficial por defecto) y normaliza URL vía PdfUrlResolver
+    alt Modo "Visor PDF Oficial" (Predeterminado)
+        VD->>PV: Solicita carga de pdfUrl HTTPS
+        PV->>Cache: Verifica PDF local cacheado (hash SHA-256 URL, máx 120 MB)
+        alt Cache Miss
+            PV->>Cache: Descarga streaming con OkHttp y guarda .pdf en caché
+        end
+        PV->>PV: Abre ParcelFileDescriptor + PdfRenderer, renderiza páginas bajo demanda en LruCache (Mutex)
+        U->>PV: Desliza páginas y ajusta zoom (+/-)
+    else Modo "Lector de Texto"
+        U->>VD: Modifica ambientación (Papel / Sepia / Noche) y tamaño (13/15/18 sp)
     end
-    FS-->>VD: Archivo guardado con éxito
-    VD-->>U: Notificación Toast/Snackbar: "Descarga completada en Descargas"
+    U->>VD: Pulsa "Descargar Copia" en barra inferior fijada
+    VD->>DM: Guarda el documento PDF en almacenamiento local / Descargas
+    DM-->>U: Notificación de descarga completada
 ```
 
 ---

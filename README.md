@@ -5,11 +5,11 @@
 ![Compose](https://img.shields.io/badge/UI-Jetpack%20Compose%20%7C%20Material%203-blue.svg?logo=jetpackcompose&logoColor=white)
 ![Theme](https://img.shields.io/badge/Theme-Light%20%7C%20Obsidian%20Dark-amber.svg)
 ![Backend](https://img.shields.io/badge/Backend-Node.js%2020%20%7C%20TypeScript-informational.svg?logo=nodedotjs&logoColor=white)
-![Database](https://img.shields.io/badge/Database-PostgreSQL%2016%20%7C%20Room%20v6-blue.svg?logo=postgresql&logoColor=white)
+![Database](https://img.shields.io/badge/Database-PostgreSQL%2016%20%7C%20Room%20v7-blue.svg?logo=postgresql&logoColor=white)
 ![ORM](https://img.shields.io/badge/ORM-Prisma%205-2D3748.svg?logo=prisma&logoColor=white)
 ![License](https://img.shields.io/badge/License-MIT-lightgrey.svg)
 
-Monorepo institucional de alto rendimiento que integra la **aplicación móvil nativa Android**, el **backend API REST en Node.js/TypeScript**, persistencia relacional en **PostgreSQL**, base de datos local **Room (Offline-First)** y un **acervo digital de 100 libros completos en PDF** clasificados por facultades y disciplinas académicas.
+Monorepo institucional de alto rendimiento que integra la **aplicación móvil nativa Android**, el **backend API REST en Node.js/TypeScript**, persistencia relacional en **PostgreSQL**, base de datos local **Room v7 (Offline-First)** y un **catálogo productivo de 104 títulos (103 libros completos en PDF verificados)** clasificados por facultades y disciplinas académicas.
 
 ---
 
@@ -36,29 +36,29 @@ Monorepo institucional de alto rendimiento que integra la **aplicación móvil n
 
 ```text
 Biblioteca-UNAMAD/
-├── app/                        # Aplicación Móvil Android (Jetpack Compose + Clean Architecture + Room)
+├── app/                        # Aplicación Móvil Android (Jetpack Compose + Clean Architecture + Room v7)
 │   ├── build/outputs/apk/      # APK compilado v1.0 para instalación directa en dispositivos
-│   ├── build/reports/          # Reportes HTML de pruebas unitarias y calidad
+│   ├── build/reports/          # Reportes HTML de pruebas unitarias (9/9 JUnit 4) y calidad
 │   ├── src/main/java/com/example/biblioteca/
 │   │   ├── MainActivity.kt     # Actividad principal y observador de tema visual
 │   │   ├── model/              # Modelos de dominio inmutables y Enums
+│   │   ├── util/               # GoogleAuthHelper, PasswordHasher (SHA-256) y PdfUrlResolver
 │   │   ├── data/
-│   │   │   ├── local/          # Base de datos SQLite Room, DAOs, Entidades y SessionManager
+│   │   │   ├── local/          # Base de datos SQLite Room v7, DAOs, Entidades y SessionManager
 │   │   │   ├── remote/         # Retrofit API REST Client y DTOs de sincronización
 │   │   │   └── repository/     # Repositorio centralizado (Single Source of Truth)
 │   │   └── ui/
 │   │       ├── theme/          # Sistema de diseño, tokens M3 y paleta Obsidian
 │   │       ├── navigation/     # Scaffold principal, barra superior y NavigationBar animada
 │   │       ├── viewmodel/      # Gestión reactiva de estados con StateFlow y Corrutinas
-│   │       ├── screens/        # Pantallas: Catálogo, Préstamos, Solicitudes, Dashboard, Perfil, Login
-│   │       ├── dialogs/        # Modales: Visor Digital, Multas, Reportes, Solicitudes
-│   │       ├── components/     # Componentes modulares reutilizables y banners de conectividad
-│   │       └── util/           # Utilidades (Resolutor de URLs y proxies de PDF)
+│   │       ├── screens/        # Pantallas: Catálogo, Préstamos, Solicitudes, Dashboard, Perfil, Login, Registro
+│   │       ├── dialogs/        # Modales: Visor PDF/Texto, Recuperar OTP, Seguridad, Admin Accesos, Multas, Reportes
+│   │       └── components/     # CommonComponents y NativePdfViewer (PdfRenderer + caché en disco + zoom)
 │   └── src/main/res/           # Recursos visuales, WebP optimizados y vectores adaptativos
 ├── backend/                    # Servidor Backend API REST (Node.js + TypeScript + Express + Prisma + PostgreSQL)
-│   ├── src/                    # Controladores, Servicios, Middlewares y Rutas modulares
-│   ├── prisma/                 # Esquema relacional, catálogo JSON y seeds SQL
-│   ├── storage/libros/         # Almacén de los 100 libros completos en PDF
+│   ├── src/                    # Controladores, Servicios, Middlewares, Rutas y mailer OTP (SMTP)
+│   ├── prisma/                 # Esquema relacional (6 modelos), catálogo JSON y seeds SQL
+│   ├── storage/libros/         # Almacén estático de archivos completos en PDF
 │   ├── API.md                  # Especificación técnica exhaustiva de endpoints REST
 │   └── README.md               # Guía de despliegue en servidor VPS con PM2, Nginx y SSL
 ├── GUIA_EXPOSICION_PROYECTO.md # Guía estructurada para la defensa y exposición técnica
@@ -74,11 +74,12 @@ Biblioteca-UNAMAD/
 El sistema implementa **Control de Acceso Basado en Roles** con 3 perfiles diferenciados:
 
 1. **ESTUDIANTE:**
-   - Autoregistro con código universitario oficial de 8 dígitos y carrera UNAMAD.
-   - Búsqueda en catálogo con filtros avanzados (categoría, formato, disponibilidad y ordenamiento).
+   - Autoregistro público con código universitario oficial de 8 dígitos, carrera UNAMAD y **correo electrónico real único** (sin restricción de dominio institucional), o acceso/registro guiado mediante **Google OAuth 2.0**.
+   - Recuperación autónoma de contraseña mediante **código OTP de 6 dígitos** enviado por correo electrónico (SMTP) y gestión propia de clave/correo desde su perfil.
+   - Búsqueda en catálogo con filtros avanzados (categoría, formato, disponibilidad y ordenamiento) sobre los 104 títulos paginados.
    - Solicitud de préstamos de libros físicos (3, 7 o 14 días) con seguimiento en tiempo real.
    - Carnet Digital de Lector con semáforo de solvencia y deuda acumulada.
-   - Lector Digital integrado con tipografía Serif de alta legibilidad, tamaños ajustables (`13sp`, `15sp`, `18sp`), temas de lectura (`Papel`, `Sepia`, `Noche`), visor Web/PDF integrado y descarga directa.
+   - **Visor PDF Nativo (`NativePdfViewer` con `PdfRenderer`)** con caché local en disco, controles de zoom e integración directa en modal, más Lector de Texto con tipografía Serif (`13sp`, `15sp`, `18sp`), temas (`Papel`, `Sepia`, `Noche`) y descarga directa.
    - Selector de apariencia visual Claro / Oscuro con persistencia.
    - **Candado de Solvencia:** Bloqueo preventivo de nuevas solicitudes en caso de multas pendientes o préstamos vencidos.
 
@@ -93,7 +94,7 @@ El sistema implementa **Control de Acceso Basado en Roles** con 3 perfiles difer
    - Superusuario directivo con todas las facultades de sala.
    - Panel de Control institucional con métricas analíticas en tiempo real.
    - Generador y exportador de Reportes de Circulación y Rendimiento Bibliotecario.
-   - Gestión y alta de personal bibliotecario.
+   - Gestión de personal bibliotecario, búsqueda global de cuentas, emisión de **contraseñas temporales** con cambio obligatorio y corrección de correos en ventanilla.
 
 ---
 
@@ -105,8 +106,8 @@ El sistema ha sido implementado satisfaciendo los requerimientos definidos en la
 
 | Código | Requisito | Descripción |
 |---|---|---|
-| **RF-01** | **Autenticación y RBAC** | Autoregistro de estudiantes con código universitario de 8 dígitos (sin DNI), inicio de sesión con JWT (7 días de vigencia) y control de acceso estricto según rol (`ESTUDIANTE`, `BIBLIOTECARIO`, `ADMIN`). |
-| **RF-02** | **Catálogo y Acervo Digital** | Búsqueda por título, autor, ISBN o categoría, filtros de formato/disponibilidad y acceso a más de 100 libros con visor digital in-app personalizable y descarga directa de PDFs. |
+| **RF-01** | **Autenticación, OAuth, OTP y RBAC** | Autoregistro con código de 8 dígitos y correo real único, inicio de sesión (código/correo o Google OAuth 2.0 compatible con HyperOS), recuperación OTP vía SMTP, restablecimiento temporal asistido por Admin, JWT (7 días) y control estricto por rol (`ESTUDIANTE`, `BIBLIOTECARIO`, `ADMIN`). |
+| **RF-02** | **Catálogo y Visor PDF Nativo** | Búsqueda por título, autor, ISBN o categoría, filtros de formato/disponibilidad, sincronización multipágina completa (104 títulos / 103 PDFs verificados), visor nativo `PdfRenderer` con caché local y zoom, lector de texto y descarga directa. |
 | **RF-03** | **Solicitudes y Candado de Solvencia** | Emisión de solicitudes de préstamo físico (3, 7 o 14 días), aprobación/rechazo documentado en ventanilla y bloqueo preventivo automático si el alumno registra multas o préstamos vencidos. |
 | **RF-04** | **Préstamos y Devoluciones** | Registro de préstamos directos en mostrador, devolución física con restitución inmediata de inventario disponible y seguimiento de estados (`ACTIVO`, `DEVUELTO`, `VENCIDO`). |
 | **RF-05** | **Cálculo y Gestión de Multas** | Detección y cómputo automático de mora institucional por días de retraso, consulta de solvencia en carnet digital y registro de cobro o condonación documentada en ventanilla. |
@@ -116,11 +117,11 @@ El sistema ha sido implementado satisfaciendo los requerimientos definidos en la
 
 | Código | Categoría | Especificación |
 |---|---|---|
-| **RNF-01** | **Arquitectura Offline-First** | Persistencia local mediante SQLite Room Database v6 sincronizada de forma reactiva con el backend, garantizando consulta de catálogo, carnet y préstamos sin conexión activa. |
-| **RNF-02** | **Rendimiento y Optimización** | Carga asíncrona de portadas en formato WebP con doble capa de caché (memoria y disco vía Coil), visor de lectura fluido y consumo backend menor a 150 MB de RAM. |
-| **RNF-03** | **Seguridad y Cifrado** | Conexiones protegidas sobre HTTPS/TLS con certificados SSL, contraseñas cifradas mediante `bcrypt` (factor de costo 10), tokens JWT firmados y prevención de SQL Injection mediante Prisma ORM. |
+| **RNF-01** | **Arquitectura Offline-First** | Persistencia local mediante SQLite Room Database v7 sincronizada de forma reactiva con el backend, garantizando consulta de catálogo, carnet y préstamos sin conexión activa. |
+| **RNF-02** | **Rendimiento y Optimización** | Carga asíncrona de portadas en formato WebP con doble caché (memoria y disco vía Coil), renderizado PDF nativo cacheado y consumo backend menor a 150 MB de RAM. |
+| **RNF-03** | **Seguridad y Cifrado** | Conexiones protegidas sobre HTTPS/TLS con certificados SSL, contraseñas cifradas mediante `bcrypt` (factor de costo 10), tokens OTP SHA-256 temporales (15 min), tokens JWT firmados y prevención de SQL Injection mediante Prisma ORM. |
 | **RNF-04** | **Diseño y Accesibilidad (WCAG AAA)** | Interfaz moderna en Jetpack Compose con Tema Claro y Modo Oscuro Obsidian, cumpliendo ratios de contraste superiores a 7:1 en textos secundarios y 11:1 en acentos e interactivos. |
-| **RNF-05** | **Mantenibilidad y Calidad** | Arquitectura limpia desacoplada (MVVM + Repositorios en Android, Capas de Rutas-Controladores-Servicios en backend), tipado estricto con Kotlin y TypeScript, y suite de pruebas unitarias automatizadas. |
+| **RNF-05** | **Mantenibilidad y Calidad** | Arquitectura limpia desacoplada (MVVM + Repositorios en Android, Capas de Rutas-Controladores-Servicios en backend), tipado estricto con Kotlin y TypeScript, y suite de 9 pruebas unitarias automatizadas (100 % aprobadas). |
 
 ---
 
@@ -148,8 +149,9 @@ npm run dev
 
 ### 5.2. Aplicación Móvil Android
 1. Abrir el directorio raíz en **Android Studio Ladybug (o versión superior)**.
-2. Sincronizar dependencias mediante Gradle (`Sync Project with Gradle Files`).
-3. Compilar y ejecutar en emulador o dispositivo físico (Android 8.0+ / API 26+):
+2. *(Opcional para Google OAuth)* Definir `GOOGLE_WEB_CLIENT_ID=<tu_id_cliente_web.apps.googleusercontent.com>` en `local.properties` y en `backend/.env` junto con las credenciales `SMTP_*` (ver `backend/.env.example`).
+3. Sincronizar dependencias mediante Gradle (`Sync Project with Gradle Files`).
+4. Compilar y ejecutar en emulador o dispositivo físico (Android 8.0+ / API 26+):
 ```powershell
 # Verificación de compilación por terminal
 .\gradlew.bat assembleDebug

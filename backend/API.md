@@ -1,7 +1,7 @@
 # Documentación de la API REST — Biblioteca Central UNAMAD
 **Universidad Nacional Amazónica de Madre de Dios**  
 **Versión de la API:** 1.0.0 (v1)  
-**Base URL:** `http://localhost:3000/api/v1` (o tu dominio en VPS: `https://tu-dominio.com/api/v1`)  
+**Base URL:** `https://biblioteca.moondev.online/api/v1` (producción) / `http://localhost:3000/api/v1` (desarrollo local)  
 **Autenticación:** Encabezado HTTP `Authorization: Bearer <JWT_TOKEN>`  
 **Formato de Intercambio:** `application/json` (y `multipart/form-data` para subida de archivos PDF)  
 
@@ -25,7 +25,7 @@
 ## 2. Autenticación y Registro (`/api/v1/auth`)
 
 ### 2.1. Registro Público de Estudiantes
-Permite a cualquier alumno autoregistrarse. **Asigna automáticamente el rol `ESTUDIANTE`** y su correo institucional `{codigo}@unamad.edu.pe`.
+Permite a cualquier alumno autoregistrarse. **Asigna automáticamente el rol `ESTUDIANTE`** y registra su **correo electrónico real** (sin restricción de dominio institucional).
 
 - **Método y Ruta:** `POST /api/v1/auth/register`
 - **Acceso:** Público (Sin token)
@@ -37,13 +37,15 @@ Permite a cualquier alumno autoregistrarse. **Asigna automáticamente el rol `ES
   "nombre": "Jhordy",
   "apellido": "Pérez",
   "carrera": "Ingeniería de Sistemas e Informática",
-  "telefono": "982123456"
+  "telefono": "982123456",
+  "email": "jhordy.perez@gmail.com"
 }
 ```
 > **Reglas de validación:**
 > - `codigo`: Exactamente 8 dígitos numéricos (expresión regular `/^\d{8}$/`). No se solicita DNI.
 > - `carrera`: Debe pertenecer a las carreras oficiales de la UNAMAD (ej: *Ingeniería de Sistemas e Informática*, *Ingeniería Forestal y Medio Ambiente*, *Enfermería*, *Ecoturismo*, etc.).
-> - `nombre` y `apellido`: Solo primer nombre y primer apellido.
+> - `nombre` y `apellido`: Primer nombre y primer apellido (mín. 2 caracteres).
+> - `email`: Correo electrónico válido y único (normalizado a minúsculas).
 
 - **Respuesta Exitosa (201 Created):**
 ```json
@@ -58,9 +60,11 @@ Permite a cualquier alumno autoregistrarse. **Asigna automáticamente el rol `ES
       "apellido": "Pérez",
       "carrera": "Ingeniería de Sistemas e Informática",
       "telefono": "982123456",
-      "email": "20230451@unamad.edu.pe",
+      "email": "jhordy.perez@gmail.com",
       "rol": "ESTUDIANTE",
       "activo": true,
+      "debeCambiarPassword": false,
+      "googleVinculado": false,
       "createdAt": "2026-10-28T10:00:00.000Z"
     },
     "token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..."
@@ -71,7 +75,7 @@ Permite a cualquier alumno autoregistrarse. **Asigna automáticamente el rol `ES
 ---
 
 ### 2.2. Inicio de Sesión Institucional
-Permite el ingreso tanto a **Estudiantes**, **Bibliotecarios** como al **Administrador**.
+Permite el ingreso tanto a **Estudiantes**, **Bibliotecarios** como al **Administrador** usando su **código universitario o correo electrónico registrado**.
 
 - **Método y Ruta:** `POST /api/v1/auth/login`
 - **Acceso:** Público
@@ -95,9 +99,11 @@ Permite el ingreso tanto a **Estudiantes**, **Bibliotecarios** como al **Adminis
       "apellido": "Pérez",
       "carrera": "Ingeniería de Sistemas e Informática",
       "telefono": "982123456",
-      "email": "20230451@unamad.edu.pe",
+      "email": "jhordy.perez@gmail.com",
       "rol": "ESTUDIANTE",
-      "activo": true
+      "activo": true,
+      "debeCambiarPassword": false,
+      "googleVinculado": false
     },
     "token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..."
   }
@@ -123,13 +129,130 @@ Obtiene los datos del usuario portador del token.
     "apellido": "Pérez",
     "carrera": "Ingeniería de Sistemas e Informática",
     "telefono": "982123456",
-    "email": "20230451@unamad.edu.pe",
+    "email": "jhordy.perez@gmail.com",
     "rol": "ESTUDIANTE",
     "activo": true,
+    "debeCambiarPassword": false,
+    "googleVinculado": false,
     "createdAt": "2026-10-28T10:00:00.000Z"
   }
 }
 ```
+
+---
+
+### 2.4. Solicitar Código OTP de Recuperación
+Genera un código numérico de 6 dígitos (almacenado con SHA-256 y vigencia de 15 minutos) y lo envía por SMTP al correo real registrado. Aplica espera mínima de 1 minuto entre envíos (`429`) y respuesta uniforme anti-enumeración si no existe la cuenta.
+
+- **Método y Ruta:** `POST /api/v1/auth/forgot-password`
+- **Acceso:** Público
+- **Cuerpo de la Petición:**
+```json
+{
+  "identificador": "20230451"
+}
+```
+- **Respuesta Exitosa (200 OK):**
+```json
+{
+  "success": true,
+  "message": "Si la cuenta existe, enviamos un código de verificación a jh***z@gmail.com.",
+  "data": {
+    "correoEnmascarado": "jh***z@gmail.com",
+    "expiraEnMinutos": 15
+  }
+}
+```
+
+---
+
+### 2.5. Restablecer Contraseña con Código OTP
+Valida el código de 6 dígitos (máximo 5 intentos antes de invalidarse, `429`) y actualiza la contraseña en PostgreSQL.
+
+- **Método y Ruta:** `POST /api/v1/auth/reset-password`
+- **Acceso:** Público
+- **Cuerpo de la Petición:**
+```json
+{
+  "identificador": "20230451",
+  "codigoOtp": "483920",
+  "nuevaPassword": "nuevaPassword2026"
+}
+```
+- **Respuesta Exitosa (200 OK):**
+```json
+{
+  "success": true,
+  "message": "Contraseña restablecida exitosamente. Ya puedes iniciar sesión."
+}
+```
+
+---
+
+### 2.6. Autenticación con Google OAuth 2.0
+Verifica el `idToken` firmado por Google contra `GOOGLE_CLIENT_ID`. Si la cuenta existe (por `googleId` o `email`), emite JWT; si es nueva, indica `needsRegistration: true` para completar datos académicos.
+
+- **Método y Ruta:** `POST /api/v1/auth/google`
+- **Acceso:** Público
+- **Cuerpo de la Petición:**
+```json
+{
+  "idToken": "<GOOGLE_ID_TOKEN>"
+}
+```
+- **Respuesta (Usuario nuevo, 200 OK):**
+```json
+{
+  "success": true,
+  "message": "Cuenta de Google verificada. Completa tus datos académicos para finalizar.",
+  "data": {
+    "needsRegistration": true,
+    "googleProfile": {
+      "email": "estudiante@unamad.edu.pe",
+      "nombre": "Rogeero",
+      "apellido": "Montufar"
+    }
+  }
+}
+```
+
+---
+
+### 2.7. Completar Registro de Estudiante con Google
+Finaliza el onboarding creando la cuenta `ESTUDIANTE` vinculada al `googleId` y `email` verificado de Google.
+
+- **Método y Ruta:** `POST /api/v1/auth/google/complete`
+- **Acceso:** Público (requiere `idToken` vigente)
+- **Cuerpo de la Petición:**
+```json
+{
+  "idToken": "<GOOGLE_ID_TOKEN>",
+  "codigo": "20230999",
+  "nombre": "Rogeero",
+  "apellido": "Montufar",
+  "carrera": "Ingeniería de Sistemas e Informática",
+  "telefono": "987654321"
+}
+```
+- **Respuesta Exitosa (201 Created):** Retorna `{ "needsRegistration": false, "usuario": { ... }, "token": "<JWT>" }`.
+
+---
+
+### 2.8. Cambiar Contraseña Autenticado
+Permite actualizar la contraseña propia (limpia la bandera `debeCambiarPassword`).
+
+- **Método y Ruta:** `PUT /api/v1/auth/change-password`
+- **Acceso:** Requiere token Bearer (Cualquier rol)
+- **Cuerpo de la Petición:** `{ "passwordActual": "...", "nuevaPassword": "..." }` (`passwordActual` opcional solo si la cuenta se creó vía Google sin clave previa).
+
+---
+
+### 2.9. Actualizar Correo Electrónico Propio
+Permite actualizar el correo registrado manteniendo unicidad y validando la contraseña actual si la cuenta no es exclusivamente de Google.
+
+- **Método y Ruta:** `PUT /api/v1/auth/me/email`
+- **Acceso:** Requiere token Bearer (Cualquier rol)
+- **Cuerpo de la Petición:** `{ "nuevoEmail": "nuevo@correo.com", "passwordActual": "..." }`
 
 ---
 
@@ -181,6 +304,42 @@ Obtiene los datos del usuario portador del token.
 - **Método y Ruta:** `GET /api/v1/admin/usuarios`
 - **Acceso:** Protegido (Solo rol `ADMIN`)
 - **Respuesta Exitosa (200 OK):** Lista de usuarios con rol `ADMIN` o `BIBLIOTECARIO`.
+
+---
+
+### 3.3. Buscar Usuarios de Cualquier Rol
+- **Método y Ruta:** `GET /api/v1/admin/usuarios/buscar?q=<filtro>`
+- **Acceso:** Protegido (Solo rol `ADMIN`)
+- **Descripción:** Busca hasta 50 usuarios (cualquier rol) coincidiendo por código, nombre, apellido o correo.
+
+---
+
+### 3.4. Restablecer Contraseña con Clave Temporal
+- **Método y Ruta:** `PUT /api/v1/admin/usuarios/:id/reset-password`
+- **Acceso:** Protegido (Solo rol `ADMIN`; impide auto-restablecimiento)
+- **Respuesta Exitosa (200 OK):** Genera una clave legible temporal (`UN-XXXXXX`), activa `debeCambiarPassword: true` e invalida tokens OTP activos:
+```json
+{
+  "success": true,
+  "message": "Contraseña temporal generada para 20230451",
+  "data": {
+    "usuarioId": 3,
+    "codigo": "20230451",
+    "nombreCompleto": "Jhordy Pérez",
+    "email": "jhordy.perez@gmail.com",
+    "passwordTemporal": "UN-K7M4P9",
+    "debeCambiarPassword": true
+  }
+}
+```
+
+---
+
+### 3.5. Corregir Correo Electrónico de un Usuario
+- **Método y Ruta:** `PUT /api/v1/admin/usuarios/:id/email`
+- **Acceso:** Protegido (Solo rol `ADMIN`)
+- **Cuerpo de la Petición:** `{ "nuevoEmail": "correo.corregido@unamad.edu.pe" }`
+- **Respuesta Exitosa (200 OK):** Retorna el usuario actualizado con `googleVinculado`.
 
 ---
 
@@ -548,13 +707,13 @@ Procesa la devolución del ejemplar:
 {
   "success": true,
   "data": {
-    "totalTitulos": 103,
+    "totalTitulos": 104,
     "ejemplaresFisicos": {
       "totales": 15,
       "enEstante": 12,
       "enManosDeLectores": 3
     },
-    "librosDigitales": 101,
+    "librosDigitales": 102,
     "prestamos": {
       "activos": 3,
       "vencidos": 1,
@@ -583,7 +742,7 @@ Proporciona la vista de base de datos que permite al bibliotecario auditar títu
   "success": true,
   "data": {
     "metricas": {
-      "totalTitulos": 103,
+      "totalTitulos": 104,
       "totalEjemplaresFisicos": 15,
       "totalEnEstante": 12,
       "totalEnLectores": 3
