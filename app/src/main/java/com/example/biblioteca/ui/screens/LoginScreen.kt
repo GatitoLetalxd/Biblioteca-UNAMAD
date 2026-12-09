@@ -1,5 +1,9 @@
 package com.example.biblioteca.ui.screens
 
+import android.app.Activity
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.IntentSenderRequest
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -48,7 +52,10 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -85,6 +92,29 @@ fun LoginScreen(
     val focusManager = LocalFocusManager.current
     val context = LocalContext.current
     val coroutineScope = rememberCoroutineScope()
+    var isLaunchingGoogle by remember { mutableStateOf(false) }
+    val googleBusy = isGoogleLoading || isLaunchingGoogle
+
+    val googleSignInLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.StartIntentSenderForResult()
+    ) { activityResult ->
+        isLaunchingGoogle = false
+        if (activityResult.resultCode == Activity.RESULT_OK || activityResult.data != null) {
+            val tokenResult = GoogleAuthHelper.extractIdTokenFromIntent(context, activityResult.data)
+            tokenResult.fold(
+                onSuccess = { idToken ->
+                    viewModel.iniciarSesionConGoogle(idToken)
+                },
+                onFailure = { error ->
+                    viewModel.reportarErrorLogin(
+                        error.message ?: "No se pudo conectar con Google"
+                    )
+                }
+            )
+        } else {
+            viewModel.reportarErrorLogin("Inicio con Google cancelado por el usuario.")
+        }
+    }
 
     Box(
         modifier = modifier
@@ -337,31 +367,60 @@ fun LoginScreen(
                     // Botón OAuth con Google
                     OutlinedButton(
                         onClick = {
+                            if (googleBusy) return@OutlinedButton
                             focusManager.clearFocus()
+                            isLaunchingGoogle = true
                             coroutineScope.launch {
-                                val tokenResult = GoogleAuthHelper.requestGoogleIdToken(context)
-                                tokenResult.fold(
-                                    onSuccess = { idToken ->
-                                        viewModel.iniciarSesionConGoogle(idToken)
+                                val intentResult = GoogleAuthHelper.requestSignInIntentSender(context)
+                                intentResult.fold(
+                                    onSuccess = { intentSender ->
+                                        try {
+                                            googleSignInLauncher.launch(
+                                                IntentSenderRequest.Builder(intentSender).build()
+                                            )
+                                        } catch (e: Exception) {
+                                            isLaunchingGoogle = false
+                                            viewModel.reportarErrorLogin(
+                                                "No se pudo abrir Google: ${e.message}"
+                                            )
+                                        }
                                     },
-                                    onFailure = { error ->
-                                        viewModel.reportarErrorLogin(
-                                            error.message ?: "No se pudo conectar con Google"
+                                    onFailure = { primaryError ->
+                                        val fallbackResult = GoogleAuthHelper.requestGoogleIdToken(context)
+                                        isLaunchingGoogle = false
+                                        fallbackResult.fold(
+                                            onSuccess = { idToken ->
+                                                viewModel.iniciarSesionConGoogle(idToken)
+                                            },
+                                            onFailure = { fallbackError ->
+                                                viewModel.reportarErrorLogin(
+                                                    primaryError.message
+                                                        ?: fallbackError.message
+                                                        ?: "No se pudo conectar con Google"
+                                                )
+                                            }
                                         )
                                     }
                                 )
                             }
                         },
-                        enabled = !loginState.isLoading && !isGoogleLoading,
+                        enabled = !loginState.isLoading && !googleBusy,
                         shape = RoundedCornerShape(12.dp),
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(46.dp)
                     ) {
-                        if (isGoogleLoading) {
+                        if (googleBusy) {
                             CircularProgressIndicator(
                                 modifier = Modifier.size(18.dp),
                                 strokeWidth = 2.dp
+                            )
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text(
+                                text = "Conectando con Google...",
+                                fontWeight = FontWeight.Medium,
+                                fontSize = 13.sp,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         } else {
                             Icon(
