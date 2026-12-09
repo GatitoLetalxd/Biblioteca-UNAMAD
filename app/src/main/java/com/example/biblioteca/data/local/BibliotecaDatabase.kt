@@ -32,7 +32,7 @@ import com.example.biblioteca.util.PasswordHasher
         SolicitudPrestamoEntity::class,
         MultaEntity::class
     ],
-    version = 6,
+    version = 7,
     exportSchema = false
 )
 abstract class BibliotecaDatabase : RoomDatabase() {

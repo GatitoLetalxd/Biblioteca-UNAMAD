@@ -26,6 +26,7 @@ import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Dns
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Inventory2
+import androidx.compose.material.icons.filled.ManageAccounts
 import androidx.compose.material.icons.filled.MonetizationOn
 import androidx.compose.material.icons.filled.PendingActions
 import androidx.compose.material.icons.filled.PictureAsPdf
@@ -74,6 +75,7 @@ fun DashboardScreen(
 ) {
     val stats by viewModel.estadisticas.collectAsState()
     val isSincronizando by viewModel.isSincronizando.collectAsState()
+    val usuarioActual by viewModel.usuarioActual.collectAsState()
     val haptic = LocalHapticFeedback.current
 
     PullToRefreshBox(
@@ -339,6 +341,30 @@ fun DashboardScreen(
                         fontSize = 12.sp,
                         fontWeight = FontWeight.Bold
                     )
+                }
+
+                if (usuarioActual?.esAdmin == true) {
+                    Button(
+                        onClick = { viewModel.abrirGestionUsuariosAdmin() },
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(10.dp),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = MaterialTheme.colorScheme.primary,
+                            contentColor = MaterialTheme.colorScheme.onPrimary
+                        )
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.ManageAccounts,
+                            contentDescription = null,
+                            modifier = Modifier.size(16.dp)
+                        )
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text(
+                            text = "Gestión de Accesos y Restablecimiento",
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
                 }
 
                 OutlinedButton(

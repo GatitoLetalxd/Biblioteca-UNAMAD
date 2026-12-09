@@ -28,7 +28,8 @@ data class RegisterEstudianteRequest(
     @SerializedName("nombre") val nombre: String,
     @SerializedName("apellido") val apellido: String,
     @SerializedName("carrera") val carrera: String,
-    @SerializedName("telefono") val telefono: String
+    @SerializedName("telefono") val telefono: String,
+    @SerializedName("email") val email: String
 )
 
 data class AuthDataResponse(
@@ -45,7 +46,73 @@ data class UsuarioRemoteDto(
     @SerializedName("telefono") val telefono: String?,
     @SerializedName("email") val email: String,
     @SerializedName("rol") val rol: String,
-    @SerializedName("activo") val activo: Boolean
+    @SerializedName("activo") val activo: Boolean,
+    @SerializedName("debeCambiarPassword") val debeCambiarPassword: Boolean = false,
+    @SerializedName("googleVinculado") val googleVinculado: Boolean = false
+)
+
+data class ForgotPasswordRequest(
+    @SerializedName("identificador") val identificador: String
+)
+
+data class ForgotPasswordResponseData(
+    @SerializedName("correoEnmascarado") val correoEnmascarado: String? = null,
+    @SerializedName("expiraEnMinutos") val expiraEnMinutos: Int = 15
+)
+
+data class ResetPasswordRequest(
+    @SerializedName("identificador") val identificador: String,
+    @SerializedName("codigoOtp") val codigoOtp: String,
+    @SerializedName("nuevaPassword") val nuevaPassword: String
+)
+
+data class ChangePasswordRequest(
+    @SerializedName("passwordActual") val passwordActual: String? = null,
+    @SerializedName("nuevaPassword") val nuevaPassword: String
+)
+
+data class UpdateEmailRequest(
+    @SerializedName("nuevoEmail") val nuevoEmail: String,
+    @SerializedName("passwordActual") val passwordActual: String? = null
+)
+
+data class GoogleAuthRequest(
+    @SerializedName("idToken") val idToken: String
+)
+
+data class GoogleProfileDto(
+    @SerializedName("email") val email: String,
+    @SerializedName("nombre") val nombre: String = "",
+    @SerializedName("apellido") val apellido: String = ""
+)
+
+data class GoogleAuthResponseData(
+    @SerializedName("needsRegistration") val needsRegistration: Boolean = false,
+    @SerializedName("usuario") val usuario: UsuarioRemoteDto? = null,
+    @SerializedName("token") val token: String? = null,
+    @SerializedName("googleProfile") val googleProfile: GoogleProfileDto? = null
+)
+
+data class GoogleCompleteRequest(
+    @SerializedName("idToken") val idToken: String,
+    @SerializedName("codigo") val codigo: String,
+    @SerializedName("nombre") val nombre: String,
+    @SerializedName("apellido") val apellido: String,
+    @SerializedName("carrera") val carrera: String,
+    @SerializedName("telefono") val telefono: String
+)
+
+data class AdminResetPasswordResponseData(
+    @SerializedName("usuarioId") val usuarioId: Long,
+    @SerializedName("codigo") val codigo: String,
+    @SerializedName("nombreCompleto") val nombreCompleto: String,
+    @SerializedName("email") val email: String,
+    @SerializedName("passwordTemporal") val passwordTemporal: String,
+    @SerializedName("debeCambiarPassword") val debeCambiarPassword: Boolean
+)
+
+data class AdminUpdateEmailRequest(
+    @SerializedName("nuevoEmail") val nuevoEmail: String
 )
 
 // ---------------------------------------------------------------------

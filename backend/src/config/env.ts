@@ -11,7 +11,15 @@ const envSchema = z.object({
   JWT_EXPIRES_IN: z.string().default('7d'),
   TARIFA_MORA_POR_DIA: z.string().default('1.50').transform((val) => parseFloat(val)),
   STORAGE_DIR: z.string().default('./storage/libros'),
-  CORS_ORIGIN: z.string().default('*')
+  CORS_ORIGIN: z.string().default('*'),
+  GOOGLE_CLIENT_ID: z.string().optional().default(''),
+  SMTP_HOST: z.string().optional().default(''),
+  SMTP_PORT: z.string().optional().default('587').transform((val) => parseInt(val, 10) || 587),
+  SMTP_SECURE: z.string().optional().default('false').transform((val) => val === 'true'),
+  SMTP_USER: z.string().optional().default(''),
+  SMTP_PASS: z.string().optional().default(''),
+  SMTP_FROM: z.string().optional().default('Biblioteca Central UNAMAD <no-reply@unamad.edu.pe>'),
+  OTP_EXPIRES_MINUTES: z.string().optional().default('15').transform((val) => parseInt(val, 10) || 15)
 });
 
 const _env = envSchema.safeParse(process.env);

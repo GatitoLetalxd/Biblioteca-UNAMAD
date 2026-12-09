@@ -2,6 +2,7 @@ package com.example.biblioteca
 
 import com.example.biblioteca.data.local.entity.LibroEntity
 import com.example.biblioteca.data.local.entity.PrestamoEntity
+import com.example.biblioteca.data.local.entity.UsuarioEntity
 import com.example.biblioteca.data.repository.BibliotecaRepository
 import com.example.biblioteca.util.PasswordHasher
 import com.example.biblioteca.util.PdfUrlResolver
@@ -10,6 +11,8 @@ import com.example.biblioteca.model.EstadoPrestamo
 import com.example.biblioteca.model.FormatoLibro
 import com.example.biblioteca.model.Libro
 import com.example.biblioteca.model.Prestamo
+import com.example.biblioteca.model.RolUsuario
+import com.example.biblioteca.model.Usuario
 import com.example.biblioteca.ui.viewmodel.unaccent
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -180,5 +183,35 @@ class BibliotecaLogicTest {
         assertEquals("portada_pressman", BibliotecaRepository.resolverPortadaLocal("978-607-15-0314-5", "Ingeniería de Software"))
         assertEquals("portada_marquez", BibliotecaRepository.resolverPortadaLocal("", "Cien Años de Soledad"))
         assertEquals("", BibliotecaRepository.resolverPortadaLocal("978-UNA-0001", "Prohibido Enamorarse"))
+    }
+
+    @Test
+    fun testUsuarioEntitySeguridadMapping() {
+        val original = Usuario(
+            id = 42L,
+            codigo = "2024100999",
+            password = "",
+            nombre = "Rafael",
+            apellidos = "Montufar",
+            carreraOArea = "Ingeniería de Sistemas e Informática",
+            telefono = "987654321",
+            email = "rmontufarm@unamad.edu.pe",
+            rol = RolUsuario.ESTUDIANTE,
+            activo = true,
+            debeCambiarPassword = true,
+            googleVinculado = true,
+            fechaRegistro = 1700000000000L
+        )
+
+        val entity = UsuarioEntity.fromDomain(original)
+        val roundTrip = entity.toDomain()
+
+        assertEquals(original.id, roundTrip.id)
+        assertEquals(original.codigo, roundTrip.codigo)
+        assertEquals("rmontufarm@unamad.edu.pe", roundTrip.email)
+        assertEquals(RolUsuario.ESTUDIANTE, roundTrip.rol)
+        assertEquals(true, roundTrip.debeCambiarPassword)
+        assertEquals(true, roundTrip.googleVinculado)
+        assertEquals(original.fechaRegistro, roundTrip.fechaRegistro)
     }
 }

@@ -23,6 +23,56 @@ interface BibliotecaApiService {
     @GET("auth/me")
     suspend fun getMe(): Response<ApiResponse<UsuarioRemoteDto>>
 
+    @POST("auth/forgot-password")
+    suspend fun forgotPassword(
+        @Body request: ForgotPasswordRequest
+    ): Response<ApiResponse<ForgotPasswordResponseData>>
+
+    @POST("auth/reset-password")
+    suspend fun resetPassword(
+        @Body request: ResetPasswordRequest
+    ): Response<ApiResponse<Any>>
+
+    @PUT("auth/change-password")
+    suspend fun changePassword(
+        @Body request: ChangePasswordRequest
+    ): Response<ApiResponse<UsuarioRemoteDto>>
+
+    @PUT("auth/me/email")
+    suspend fun updateMyEmail(
+        @Body request: UpdateEmailRequest
+    ): Response<ApiResponse<UsuarioRemoteDto>>
+
+    @POST("auth/google")
+    suspend fun googleAuth(
+        @Body request: GoogleAuthRequest
+    ): Response<ApiResponse<GoogleAuthResponseData>>
+
+    @POST("auth/google/complete")
+    suspend fun googleComplete(
+        @Body request: GoogleCompleteRequest
+    ): Response<ApiResponse<GoogleAuthResponseData>>
+
+    // -----------------------------------------------------------------
+    // ADMINISTRACIÓN DE ACCESOS Y USUARIOS
+    // -----------------------------------------------------------------
+
+    @GET("admin/usuarios/buscar")
+    suspend fun buscarUsuariosAdmin(
+        @Query("q") query: String? = null
+    ): Response<ApiResponse<List<UsuarioRemoteDto>>>
+
+    @PUT("admin/usuarios/{id}/reset-password")
+    suspend fun resetPasswordAdmin(
+        @Path("id") usuarioId: Long
+    ): Response<ApiResponse<AdminResetPasswordResponseData>>
+
+    @PUT("admin/usuarios/{id}/email")
+    suspend fun actualizarEmailAdmin(
+        @Path("id") usuarioId: Long,
+        @Body request: AdminUpdateEmailRequest
+    ): Response<ApiResponse<UsuarioRemoteDto>>
+
     // -----------------------------------------------------------------
     // CATÁLOGO DE LIBROS
     // -----------------------------------------------------------------

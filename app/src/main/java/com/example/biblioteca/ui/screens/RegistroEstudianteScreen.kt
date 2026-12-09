@@ -20,10 +20,12 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Badge
+import androidx.compose.material.icons.filled.Email
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Phone
 import androidx.compose.material.icons.filled.School
+import androidx.compose.material.icons.filled.VerifiedUser
 import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material.icons.filled.Warning
@@ -62,8 +64,8 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.biblioteca.R
-
-
+import com.example.biblioteca.ui.theme.StatusAvailableBg
+import com.example.biblioteca.ui.theme.StatusAvailableText
 import com.example.biblioteca.ui.viewmodel.BibliotecaViewModel
 
 val CARRERAS_OFICIALES_UNAMAD = listOf(
@@ -90,6 +92,7 @@ fun RegistroEstudianteScreen(
 ) {
     val state by viewModel.registroUiState.collectAsState()
     var expandedDropdown by remember { mutableStateOf(false) }
+    val isGoogleOnboarding = state.googleIdToken != null
 
     Box(
         modifier = modifier
@@ -160,7 +163,7 @@ fun RegistroEstudianteScreen(
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
                     Text(
-                        text = "Crea tu Cuenta Institucional",
+                        text = if (isGoogleOnboarding) "Completa tu Perfil Académico" else "Crea tu Cuenta Institucional",
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Bold,
                         color = MaterialTheme.colorScheme.onSurface
@@ -171,6 +174,34 @@ fun RegistroEstudianteScreen(
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         textAlign = TextAlign.Center
                     )
+
+                    if (isGoogleOnboarding) {
+                        Spacer(modifier = Modifier.height(10.dp))
+                        Surface(
+                            shape = RoundedCornerShape(10.dp),
+                            color = StatusAvailableBg,
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(10.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.VerifiedUser,
+                                    contentDescription = null,
+                                    tint = StatusAvailableText,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                                Spacer(modifier = Modifier.width(8.dp))
+                                Text(
+                                    text = "Cuenta Google verificada (${state.email}). Solo faltan tus datos universitarios.",
+                                    color = StatusAvailableText,
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.Medium
+                                )
+                            }
+                        }
+                    }
 
                     // Alerta de error si existe
                     if (state.error != null) {
@@ -219,27 +250,47 @@ fun RegistroEstudianteScreen(
 
                     Spacer(modifier = Modifier.height(8.dp))
 
-                    // 2. Contraseña
+                    // 2. Correo electrónico real (para recuperación OTP o cuenta Google)
                     OutlinedTextField(
-                        value = state.password,
-                        onValueChange = { viewModel.onRegistroPasswordChange(it) },
-                        label = { Text("Contraseña (mínimo 6 caracteres)") },
+                        value = state.email,
+                        onValueChange = { viewModel.onRegistroEmailChange(it) },
+                        enabled = !isGoogleOnboarding,
+                        label = { Text("Correo Electrónico") },
+                        placeholder = { Text("Ej: rmontufarm@unamad.edu.pe o tu correo") },
                         leadingIcon = {
-                            Icon(imageVector = Icons.Default.Lock, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                            Icon(imageVector = Icons.Default.Email, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
                         },
-                        trailingIcon = {
-                            IconButton(onClick = { viewModel.onToggleRegistroPasswordVisibility() }) {
-                                Icon(
-                                    imageVector = if (state.passwordVisible) Icons.Default.VisibilityOff else Icons.Default.Visibility,
-                                    contentDescription = null
-                                )
-                            }
-                        },
-                        visualTransformation = if (state.passwordVisible) VisualTransformation.None else PasswordVisualTransformation(),
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
                         singleLine = true,
                         shape = RoundedCornerShape(12.dp),
                         modifier = Modifier.fillMaxWidth()
                     )
+
+                    if (!isGoogleOnboarding) {
+                        Spacer(modifier = Modifier.height(8.dp))
+
+                        // 3. Contraseña
+                        OutlinedTextField(
+                            value = state.password,
+                            onValueChange = { viewModel.onRegistroPasswordChange(it) },
+                            label = { Text("Contraseña (mínimo 6 caracteres)") },
+                            leadingIcon = {
+                                Icon(imageVector = Icons.Default.Lock, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                            },
+                            trailingIcon = {
+                                IconButton(onClick = { viewModel.onToggleRegistroPasswordVisibility() }) {
+                                    Icon(
+                                        imageVector = if (state.passwordVisible) Icons.Default.VisibilityOff else Icons.Default.Visibility,
+                                        contentDescription = null
+                                    )
+                                }
+                            },
+                            visualTransformation = if (state.passwordVisible) VisualTransformation.None else PasswordVisualTransformation(),
+                            singleLine = true,
+                            shape = RoundedCornerShape(12.dp),
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                    }
 
                     Spacer(modifier = Modifier.height(8.dp))
 
@@ -353,7 +404,7 @@ fun RegistroEstudianteScreen(
                             )
                         } else {
                             Text(
-                                text = "REGISTRARME E INGRESAR",
+                                text = if (isGoogleOnboarding) "COMPLETAR REGISTRO" else "REGISTRARME E INGRESAR",
                                 fontWeight = FontWeight.Bold,
                                 fontSize = 13.sp,
                                 letterSpacing = 1.sp
@@ -364,9 +415,12 @@ fun RegistroEstudianteScreen(
                     Spacer(modifier = Modifier.height(10.dp))
 
                     // Enlace volver al login
-                    TextButton(onClick = onNavigateToLogin) {
+                    TextButton(onClick = {
+                        if (isGoogleOnboarding) viewModel.cancelarOnboardingGoogle()
+                        onNavigateToLogin()
+                    }) {
                         Text(
-                            text = "¿Ya tienes cuenta institucional? Inicia sesión",
+                            text = if (isGoogleOnboarding) "Cancelar y volver al inicio de sesión" else "¿Ya tienes cuenta institucional? Inicia sesión",
                             fontSize = 12.sp,
                             fontWeight = FontWeight.SemiBold,
                             color = MaterialTheme.colorScheme.primary

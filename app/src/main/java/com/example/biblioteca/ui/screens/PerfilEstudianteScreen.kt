@@ -23,12 +23,15 @@ import androidx.compose.material.icons.filled.AutoStories
 import androidx.compose.material.icons.filled.BrightnessAuto
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.DarkMode
+import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Email
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.LightMode
+import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.Phone
 import androidx.compose.material.icons.filled.School
+import androidx.compose.material.icons.filled.Security
 import androidx.compose.material.icons.filled.VerifiedUser
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.ButtonDefaults
@@ -55,9 +58,13 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.biblioteca.R
+import com.example.biblioteca.ui.dialogs.ActualizarEmailDialog
+import com.example.biblioteca.ui.dialogs.CambiarPasswordDialog
 import com.example.biblioteca.ui.theme.ThemeMode
 import com.example.biblioteca.ui.theme.StatusAvailableBg
 import com.example.biblioteca.ui.theme.StatusAvailableText
+import com.example.biblioteca.ui.theme.StatusDigitalBg
+import com.example.biblioteca.ui.theme.StatusDigitalText
 
 
 import com.example.biblioteca.ui.viewmodel.BibliotecaViewModel
@@ -74,6 +81,8 @@ fun PerfilEstudianteScreen(
     val misMultasPendientes by viewModel.misMultasPendientesEstudiante.collectAsState()
     val currentThemeMode by viewModel.themeMode.collectAsState()
     var showLogoutDialog by remember { mutableStateOf(false) }
+    var showEditEmailDialog by remember { mutableStateOf(false) }
+    var showChangePasswordDialog by remember { mutableStateOf(false) }
 
     val esBibliotecario = usuario?.esBibliotecario == true
     val totalActivos = prestamosState.prestamosActivos.size
@@ -461,19 +470,37 @@ fun PerfilEstudianteScreen(
                     fontWeight = FontWeight.Bold
                 )
 
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(
-                        imageVector = Icons.Default.Email,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.size(16.dp)
-                    )
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text(
-                        text = usuario?.email?.ifBlank { "No registrado" } ?: "No registrado",
-                        fontSize = 12.sp,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Email,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(16.dp)
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(
+                            text = usuario?.email?.ifBlank { "No registrado" } ?: "No registrado",
+                            fontSize = 12.sp,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    TextButton(onClick = { showEditEmailDialog = true }) {
+                        Icon(
+                            imageVector = Icons.Default.Edit,
+                            contentDescription = "Editar correo",
+                            modifier = Modifier.size(14.dp)
+                        )
+                        Spacer(modifier = Modifier.width(4.dp))
+                        Text("Editar", fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                    }
                 }
 
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -557,6 +584,71 @@ fun PerfilEstudianteScreen(
                 )
             }
         }
+        }
+
+        // Seguridad de la Cuenta
+        Card(
+            shape = RoundedCornerShape(16.dp),
+            colors = CardDefaults.cardColors(
+                containerColor = MaterialTheme.colorScheme.surfaceVariant
+            ),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Column(
+                modifier = Modifier.padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(
+                        imageVector = Icons.Default.Security,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(
+                        text = "Seguridad de la Cuenta",
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 13.sp,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                }
+
+                if (usuario?.googleVinculado == true) {
+                    Surface(
+                        color = StatusDigitalBg,
+                        shape = RoundedCornerShape(8.dp)
+                    ) {
+                        Text(
+                            text = "Vinculada con Google OAuth para acceso rápido",
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = StatusDigitalText,
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
+                        )
+                    }
+                } else {
+                    Text(
+                        text = "Usa tu código o correo registrado para recuperar el acceso si olvidas tu clave.",
+                        fontSize = 11.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+
+                OutlinedButton(
+                    onClick = { showChangePasswordDialog = true },
+                    shape = RoundedCornerShape(10.dp),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Lock,
+                        contentDescription = null,
+                        modifier = Modifier.size(16.dp)
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text("Cambiar Contraseña", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                }
+            }
         }
 
         // Configuración de Apariencia y Tema Visual
@@ -684,6 +776,29 @@ fun PerfilEstudianteScreen(
                 TextButton(onClick = { showLogoutDialog = false }) {
                     Text("Cancelar")
                 }
+            }
+        )
+    }
+
+    if (showEditEmailDialog && usuario != null) {
+        ActualizarEmailDialog(
+            currentEmail = usuario!!.email,
+            googleVinculado = usuario!!.googleVinculado,
+            onDismiss = { showEditEmailDialog = false },
+            onConfirm = { nuevoEmail, passwordActual, onSuccess, onError ->
+                viewModel.actualizarEmailActual(nuevoEmail, passwordActual, onSuccess, onError)
+            }
+        )
+    }
+
+    if (showChangePasswordDialog && usuario != null) {
+        CambiarPasswordDialog(
+            isObligatorio = false,
+            googleVinculado = usuario!!.googleVinculado,
+            onDismiss = { showChangePasswordDialog = false },
+            onCerrarSesion = { viewModel.cerrarSesion() },
+            onConfirm = { passwordActual, nuevaPassword, onSuccess, onError ->
+                viewModel.cambiarPasswordActual(passwordActual, nuevaPassword, onSuccess, onError)
             }
         )
     }

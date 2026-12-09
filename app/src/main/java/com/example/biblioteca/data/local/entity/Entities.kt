@@ -31,6 +31,8 @@ data class UsuarioEntity(
     val email: String = "",
     val rol: String = RolUsuario.ESTUDIANTE.name,
     val activo: Boolean = true,
+    val debeCambiarPassword: Boolean = false,
+    val googleVinculado: Boolean = false,
     val fechaRegistro: Long = System.currentTimeMillis()
 ) {
     fun toDomain(): Usuario {
@@ -45,6 +47,8 @@ data class UsuarioEntity(
             email = email,
             rol = try { RolUsuario.valueOf(rol) } catch (e: Exception) { RolUsuario.ESTUDIANTE },
             activo = activo,
+            debeCambiarPassword = debeCambiarPassword,
+            googleVinculado = googleVinculado,
             fechaRegistro = fechaRegistro
         )
     }
@@ -62,6 +66,8 @@ data class UsuarioEntity(
                 email = usuario.email,
                 rol = usuario.rol.name,
                 activo = usuario.activo,
+                debeCambiarPassword = usuario.debeCambiarPassword,
+                googleVinculado = usuario.googleVinculado,
                 fechaRegistro = usuario.fechaRegistro
             )
         }

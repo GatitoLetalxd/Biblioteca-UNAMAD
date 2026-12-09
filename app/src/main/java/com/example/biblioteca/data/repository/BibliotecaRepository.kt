@@ -53,6 +53,16 @@ class BibliotecaRepository(
 ) {
     private val gson = Gson()
 
+    sealed class GoogleLoginResult {
+        data class Authenticated(val usuario: Usuario) : GoogleLoginResult()
+        data class NeedsRegistration(
+            val idToken: String,
+            val email: String,
+            val nombre: String,
+            val apellido: String
+        ) : GoogleLoginResult()
+    }
+
     // -------------------------------------------------------------------------
     // USUARIOS Y AUTENTICACIÓN
     // -------------------------------------------------------------------------
@@ -61,9 +71,67 @@ class BibliotecaRepository(
         list.map { it.toDomain() }
     }
 
+    private fun UsuarioRemoteDto.toDomainUser(): Usuario {
+        val parsedRol = try {
+            RolUsuario.valueOf(rol)
+        } catch (_: Exception) {
+            RolUsuario.ESTUDIANTE
+        }
+        return Usuario(
+            id = id,
+            codigo = codigo,
+            nombre = nombre,
+            apellidos = apellido,
+            carreraOArea = carrera ?: "",
+            telefono = telefono ?: "",
+            email = email,
+            rol = parsedRol,
+            activo = activo,
+            debeCambiarPassword = debeCambiarPassword,
+            googleVinculado = googleVinculado
+        )
+    }
+
+    private suspend fun persistirSesionYSincronizar(
+        userDto: UsuarioRemoteDto,
+        token: String?,
+        plainPasswordForLocalHash: String? = null
+    ): Usuario {
+        val usuario = userDto.toDomainUser()
+        sessionManager.guardarSesion(usuario, token)
+
+        val existingLocal = usuarioDao.getUsuarioByCodigo(usuario.codigo)
+        val localPasswordHash = when {
+            !plainPasswordForLocalHash.isNullOrBlank() -> PasswordHasher.hash(plainPasswordForLocalHash)
+            existingLocal != null -> existingLocal.password
+            else -> ""
+        }
+
+        usuarioDao.insertUsuario(
+            UsuarioEntity(
+                id = usuario.id,
+                codigo = usuario.codigo,
+                password = localPasswordHash,
+                nombre = usuario.nombre,
+                apellidos = usuario.apellidos,
+                carreraOArea = usuario.carreraOArea,
+                telefono = usuario.telefono,
+                email = usuario.email,
+                rol = usuario.rol.name,
+                activo = usuario.activo,
+                debeCambiarPassword = usuario.debeCambiarPassword,
+                googleVinculado = usuario.googleVinculado
+            )
+        )
+
+        sincronizarLibros()
+        sincronizarDatosOperativos(usuario)
+        return usuario
+    }
+
     /**
      * Autenticación híbrida:
-     * 1. Consulta la API REST en el VPS (obtiene token JWT).
+     * 1. Consulta la API REST en el VPS (por código o correo y obtiene token JWT).
      * 2. Si hay conexión, sincroniza en Room y guarda sesión con token.
      * 3. Si no hay red, valida contra la base de datos local Room.
      */
@@ -75,60 +143,24 @@ class BibliotecaRepository(
             val response = apiService.login(LoginRequest(cleanCodigo, cleanPassword))
             if (response.isSuccessful && response.body()?.data != null) {
                 val authData = response.body()!!.data!!
-                val userDto = authData.usuario
-                val token = authData.token
-
-                val rol = try {
-                    RolUsuario.valueOf(userDto.rol)
-                } catch (e: Exception) {
-                    RolUsuario.ESTUDIANTE
-                }
-
-                val usuario = Usuario(
-                    id = userDto.id,
-                    codigo = userDto.codigo,
-                    nombre = userDto.nombre,
-                    apellidos = userDto.apellido,
-                    carreraOArea = userDto.carrera ?: "",
-                    telefono = userDto.telefono ?: "",
-                    email = userDto.email,
-                    rol = rol,
-                    activo = userDto.activo
+                val usuario = persistirSesionYSincronizar(
+                    userDto = authData.usuario,
+                    token = authData.token,
+                    plainPasswordForLocalHash = cleanPassword
                 )
-
-                // Guardar en SessionManager y Room (hash SHA-256 local)
-                sessionManager.guardarSesion(usuario, token)
-                usuarioDao.insertUsuario(
-                    UsuarioEntity(
-                        id = usuario.id,
-                        codigo = usuario.codigo,
-                        password = PasswordHasher.hash(cleanPassword),
-                        nombre = usuario.nombre,
-                        apellidos = usuario.apellidos,
-                        carreraOArea = usuario.carreraOArea,
-                        telefono = usuario.telefono,
-                        email = usuario.email,
-                        rol = usuario.rol.name,
-                        activo = usuario.activo
-                    )
-                )
-
-                // Sincronizar catálogo y registros operativos desde el VPS
-                sincronizarLibros()
-                sincronizarDatosOperativos(usuario)
-
                 return Result.success(usuario)
             } else {
                 val errorMsg = extraerMensajeError(response.errorBody()?.string())
-                    ?: "Código institucional o contraseña no válidos"
+                    ?: "Código/correo o contraseña no válidos"
                 return Result.failure(Exception(errorMsg))
             }
         } catch (e: Exception) {
             Log.w("BibliotecaRepo", "Fallo de red al autenticar contra VPS, verificando caché Room: ${e.message}")
         }
 
-        // Fallback Offline: Buscar usuario en Room y verificar hash local
+        // Fallback Offline: Buscar usuario en Room por código o correo y verificar hash local
         val usuarioEntity = usuarioDao.getUsuarioByCodigo(cleanCodigo)
+            ?: usuarioDao.getUsuarioByEmail(cleanCodigo)
         if (usuarioEntity == null || !PasswordHasher.verify(cleanPassword, usuarioEntity.password)) {
             return Result.failure(Exception("Sin conexión al servidor o credenciales no válidas localmente"))
         }
@@ -144,7 +176,7 @@ class BibliotecaRepository(
 
     /**
      * Registro público de estudiante en el backend en VPS:
-     * Código de 8 dígitos, primer nombre, primer apellido, carrera UNAMAD y teléfono.
+     * Código de 8 dígitos, correo real, primer nombre, primer apellido, carrera UNAMAD y teléfono.
      */
     suspend fun registrarEstudiante(
         codigo: String,
@@ -152,54 +184,29 @@ class BibliotecaRepository(
         nombre: String,
         apellido: String,
         carrera: String,
-        telefono: String
+        telefono: String,
+        email: String
     ): Result<Usuario> {
         try {
+            val cleanPassword = password.trim()
             val req = RegisterEstudianteRequest(
                 codigo = codigo.trim(),
-                password = password.trim(),
+                password = cleanPassword,
                 nombre = nombre.trim(),
                 apellido = apellido.trim(),
                 carrera = carrera.trim(),
-                telefono = telefono.trim()
+                telefono = telefono.trim(),
+                email = email.trim().lowercase(Locale.ROOT)
             )
 
             val response = apiService.register(req)
             if (response.isSuccessful && response.body()?.data != null) {
                 val authData = response.body()!!.data!!
-                val userDto = authData.usuario
-                val token = authData.token
-
-                val usuario = Usuario(
-                    id = userDto.id,
-                    codigo = userDto.codigo,
-                    nombre = userDto.nombre,
-                    apellidos = userDto.apellido,
-                    carreraOArea = userDto.carrera ?: carrera,
-                    telefono = userDto.telefono ?: telefono,
-                    email = userDto.email,
-                    rol = RolUsuario.ESTUDIANTE,
-                    activo = userDto.activo
+                val usuario = persistirSesionYSincronizar(
+                    userDto = authData.usuario,
+                    token = authData.token,
+                    plainPasswordForLocalHash = cleanPassword
                 )
-
-                sessionManager.guardarSesion(usuario, token)
-                usuarioDao.insertUsuario(
-                    UsuarioEntity(
-                        id = usuario.id,
-                        codigo = usuario.codigo,
-                        password = PasswordHasher.hash(password.trim()),
-                        nombre = usuario.nombre,
-                        apellidos = usuario.apellidos,
-                        carreraOArea = usuario.carreraOArea,
-                        telefono = usuario.telefono,
-                        email = usuario.email,
-                        rol = RolUsuario.ESTUDIANTE.name,
-                        activo = true
-                    )
-                )
-
-                sincronizarLibros()
-                sincronizarDatosOperativos(usuario)
                 return Result.success(usuario)
             } else {
                 val errorMsg = extraerMensajeError(response.errorBody()?.string())
@@ -208,6 +215,250 @@ class BibliotecaRepository(
             }
         } catch (e: Exception) {
             return Result.failure(Exception("Error de conexión al registrar estudiante: ${e.message}"))
+        }
+    }
+
+    /**
+     * Solicita el envío de un código OTP de 6 dígitos al correo real (requiere conexión al servidor).
+     */
+    suspend fun solicitarRecuperacionPassword(identificador: String): Result<ForgotPasswordResponseData> {
+        return try {
+            val response = apiService.forgotPassword(ForgotPasswordRequest(identificador.trim()))
+            if (response.isSuccessful && response.body()?.data != null) {
+                Result.success(response.body()!!.data!!)
+            } else {
+                val errorMsg = extraerMensajeError(response.errorBody()?.string())
+                    ?: "No se pudo enviar el código de verificación"
+                Result.failure(Exception(errorMsg))
+            }
+        } catch (e: Exception) {
+            Result.failure(Exception("Se requiere conexión a internet con el servidor para recuperar tu contraseña."))
+        }
+    }
+
+    /**
+     * Verifica el código OTP de 6 dígitos y restablece la contraseña en el servidor.
+     */
+    suspend fun restablecerPasswordConOtp(
+        identificador: String,
+        codigoOtp: String,
+        nuevaPassword: String
+    ): Result<String> {
+        return try {
+            val response = apiService.resetPassword(
+                ResetPasswordRequest(
+                    identificador = identificador.trim(),
+                    codigoOtp = codigoOtp.trim(),
+                    nuevaPassword = nuevaPassword.trim()
+                )
+            )
+            if (response.isSuccessful) {
+                val msg = response.body()?.message ?: "Contraseña restablecida exitosamente"
+                Result.success(msg)
+            } else {
+                val errorMsg = extraerMensajeError(response.errorBody()?.string())
+                    ?: "No se pudo verificar el código OTP"
+                Result.failure(Exception(errorMsg))
+            }
+        } catch (e: Exception) {
+            Result.failure(Exception("Se requiere conexión a internet con el servidor para restablecer la contraseña."))
+        }
+    }
+
+    /**
+     * Cambia la contraseña del usuario autenticado (también limpia debeCambiarPassword tras reset temporal).
+     */
+    suspend fun cambiarPassword(passwordActual: String?, nuevaPassword: String): Result<Usuario> {
+        return try {
+            val cleanNew = nuevaPassword.trim()
+            val response = apiService.changePassword(
+                ChangePasswordRequest(
+                    passwordActual = passwordActual?.trim()?.takeIf { it.isNotEmpty() },
+                    nuevaPassword = cleanNew
+                )
+            )
+            if (response.isSuccessful && response.body()?.data != null) {
+                val updatedDto = response.body()!!.data!!
+                val updated = updatedDto.toDomainUser()
+                usuarioDao.updatePasswordAndFlag(
+                    id = updated.id,
+                    password = PasswordHasher.hash(cleanNew),
+                    debeCambiarPassword = false
+                )
+                sessionManager.guardarSesion(updated)
+                Result.success(updated)
+            } else {
+                val errorMsg = extraerMensajeError(response.errorBody()?.string())
+                    ?: "No se pudo actualizar la contraseña"
+                Result.failure(Exception(errorMsg))
+            }
+        } catch (e: Exception) {
+            Result.failure(Exception("Se requiere conexión a internet para actualizar la contraseña."))
+        }
+    }
+
+    /**
+     * Actualiza el correo electrónico del usuario autenticado y lo refleja en Room/SessionManager.
+     */
+    suspend fun actualizarEmail(nuevoEmail: String, passwordActual: String?): Result<Usuario> {
+        return try {
+            val cleanEmail = nuevoEmail.trim().lowercase(Locale.ROOT)
+            val response = apiService.updateMyEmail(
+                UpdateEmailRequest(
+                    nuevoEmail = cleanEmail,
+                    passwordActual = passwordActual?.trim()?.takeIf { it.isNotEmpty() }
+                )
+            )
+            if (response.isSuccessful && response.body()?.data != null) {
+                val updated = response.body()!!.data!!.toDomainUser()
+                usuarioDao.updateEmail(updated.id, updated.email)
+                sessionManager.actualizarEmail(updated.email)
+                Result.success(updated)
+            } else {
+                val errorMsg = extraerMensajeError(response.errorBody()?.string())
+                    ?: "No se pudo actualizar el correo electrónico"
+                Result.failure(Exception(errorMsg))
+            }
+        } catch (e: Exception) {
+            Result.failure(Exception("Se requiere conexión a internet para cambiar tu correo electrónico."))
+        }
+    }
+
+    /**
+     * Autenticación con token ID de Google OAuth 2.0 (requiere servidor en línea).
+     */
+    suspend fun autenticarConGoogle(idToken: String): Result<GoogleLoginResult> {
+        return try {
+            val response = apiService.googleAuth(GoogleAuthRequest(idToken))
+            if (response.isSuccessful && response.body()?.data != null) {
+                val data = response.body()!!.data!!
+                if (data.needsRegistration) {
+                    val profile = data.googleProfile
+                        ?: return Result.failure(Exception("Google no retornó el correo verificado de la cuenta."))
+                    Result.success(
+                        GoogleLoginResult.NeedsRegistration(
+                            idToken = idToken,
+                            email = profile.email,
+                            nombre = profile.nombre,
+                            apellido = profile.apellido
+                        )
+                    )
+                } else {
+                    val userDto = data.usuario
+                        ?: return Result.failure(Exception("Respuesta incompleta del servidor al validar Google."))
+                    val usuario = persistirSesionYSincronizar(
+                        userDto = userDto,
+                        token = data.token,
+                        plainPasswordForLocalHash = null
+                    )
+                    Result.success(GoogleLoginResult.Authenticated(usuario))
+                }
+            } else {
+                val errorMsg = extraerMensajeError(response.errorBody()?.string())
+                    ?: "No se pudo iniciar sesión con Google"
+                Result.failure(Exception(errorMsg))
+            }
+        } catch (e: Exception) {
+            Result.failure(Exception("Se requiere conexión a internet para iniciar sesión con Google."))
+        }
+    }
+
+    /**
+     * Completa el registro académico de un estudiante autenticado mediante Google.
+     */
+    suspend fun completarRegistroGoogle(
+        idToken: String,
+        codigo: String,
+        nombre: String,
+        apellido: String,
+        carrera: String,
+        telefono: String
+    ): Result<Usuario> {
+        return try {
+            val response = apiService.googleComplete(
+                GoogleCompleteRequest(
+                    idToken = idToken,
+                    codigo = codigo.trim(),
+                    nombre = nombre.trim(),
+                    apellido = apellido.trim(),
+                    carrera = carrera.trim(),
+                    telefono = telefono.trim()
+                )
+            )
+            if (response.isSuccessful && response.body()?.data?.usuario != null) {
+                val data = response.body()!!.data!!
+                val usuario = persistirSesionYSincronizar(
+                    userDto = data.usuario!!,
+                    token = data.token,
+                    plainPasswordForLocalHash = null
+                )
+                Result.success(usuario)
+            } else {
+                val errorMsg = extraerMensajeError(response.errorBody()?.string())
+                    ?: "No se pudo completar el registro con Google"
+                Result.failure(Exception(errorMsg))
+            }
+        } catch (e: Exception) {
+            Result.failure(Exception("Se requiere conexión a internet para completar el registro con Google."))
+        }
+    }
+
+    /**
+     * Administración (Solo ADMIN): buscar usuarios de cualquier rol para soporte de accesos.
+     */
+    suspend fun buscarUsuariosAdmin(query: String?): Result<List<Usuario>> {
+        return try {
+            val response = apiService.buscarUsuariosAdmin(query?.trim()?.takeIf { it.isNotEmpty() })
+            if (response.isSuccessful && response.body()?.data != null) {
+                Result.success(response.body()!!.data!!.map { it.toDomainUser() })
+            } else {
+                val errorMsg = extraerMensajeError(response.errorBody()?.string())
+                    ?: "No se pudo consultar la lista de usuarios"
+                Result.failure(Exception(errorMsg))
+            }
+        } catch (e: Exception) {
+            Result.failure(Exception("Se requiere conexión con el servidor para buscar usuarios."))
+        }
+    }
+
+    /**
+     * Administración (Solo ADMIN): genera contraseña temporal y exige cambio al ingresar.
+     */
+    suspend fun restablecerPasswordPorAdmin(usuarioId: Long): Result<AdminResetPasswordResponseData> {
+        return try {
+            val response = apiService.resetPasswordAdmin(usuarioId)
+            if (response.isSuccessful && response.body()?.data != null) {
+                Result.success(response.body()!!.data!!)
+            } else {
+                val errorMsg = extraerMensajeError(response.errorBody()?.string())
+                    ?: "No se pudo restablecer la contraseña del usuario"
+                Result.failure(Exception(errorMsg))
+            }
+        } catch (e: Exception) {
+            Result.failure(Exception("Se requiere conexión con el servidor para restablecer contraseñas."))
+        }
+    }
+
+    /**
+     * Administración (Solo ADMIN): corrige el correo electrónico de un usuario.
+     */
+    suspend fun actualizarEmailPorAdmin(usuarioId: Long, nuevoEmail: String): Result<Usuario> {
+        return try {
+            val response = apiService.actualizarEmailAdmin(
+                usuarioId = usuarioId,
+                request = AdminUpdateEmailRequest(nuevoEmail.trim().lowercase(Locale.ROOT))
+            )
+            if (response.isSuccessful && response.body()?.data != null) {
+                val updated = response.body()!!.data!!.toDomainUser()
+                usuarioDao.updateEmail(updated.id, updated.email)
+                Result.success(updated)
+            } else {
+                val errorMsg = extraerMensajeError(response.errorBody()?.string())
+                    ?: "No se pudo actualizar el correo del usuario"
+                Result.failure(Exception(errorMsg))
+            }
+        } catch (e: Exception) {
+            Result.failure(Exception("Se requiere conexión con el servidor para actualizar correos."))
         }
     }
 

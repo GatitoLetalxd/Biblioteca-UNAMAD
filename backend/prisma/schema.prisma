@@ -51,26 +51,44 @@ enum EstadoMulta {
 // ---------------------------------------------------------------------
 
 model Usuario {
-  id           Int        @id @default(autoincrement())
-  codigo       String     @unique @db.VarChar(50) // 8 dígitos para estudiantes, ej: 20230451. Prefijo para admin: ADMIN-01
-  password     String     @db.VarChar(255)
-  nombre       String     @db.VarChar(100) // Primer nombre
-  apellido     String     @db.VarChar(100) // Primer apellido
-  carrera      String?    @db.VarChar(150) // Selector de carreras UNAMAD
-  telefono     String?    @db.VarChar(30)
-  email        String     @unique @db.VarChar(150) // {codigo}@unamad.edu.pe
-  rol          RolUsuario @default(ESTUDIANTE)
-  activo       Boolean    @default(true)
-  createdAt    DateTime   @default(now()) @map("created_at")
-  updatedAt    DateTime   @updatedAt @map("updated_at")
+  id                  Int                  @id @default(autoincrement())
+  codigo              String               @unique @db.VarChar(50) // 8 dígitos para estudiantes, ej: 20230451. Prefijo para admin: ADMIN-01
+  password            String               @db.VarChar(255)
+  nombre              String               @db.VarChar(100) // Primer nombre
+  apellido            String               @db.VarChar(100) // Primer apellido
+  carrera             String?              @db.VarChar(150) // Selector de carreras UNAMAD
+  telefono            String?              @db.VarChar(30)
+  email               String               @unique @db.VarChar(150)
+  googleId            String?              @unique @map("google_id") @db.VarChar(255)
+  debeCambiarPassword Boolean              @default(false) @map("debe_cambiar_password")
+  rol                 RolUsuario           @default(ESTUDIANTE)
+  activo              Boolean              @default(true)
+  createdAt           DateTime             @default(now()) @map("created_at")
+  updatedAt           DateTime             @updatedAt @map("updated_at")
 
-  solicitudes  SolicitudPrestamo[]
-  prestamos    Prestamo[]
-  multas       Multa[]
+  solicitudes         SolicitudPrestamo[]
+  prestamos           Prestamo[]
+  multas              Multa[]
+  passwordResets      PasswordResetToken[]
 
   @@index([codigo])
   @@index([rol])
   @@map("usuarios")
+}
+
+model PasswordResetToken {
+  id        Int       @id @default(autoincrement())
+  usuarioId Int       @map("usuario_id")
+  usuario   Usuario   @relation(fields: [usuarioId], references: [id], onDelete: Cascade)
+  codeHash  String    @map("code_hash") @db.VarChar(64)
+  expiresAt DateTime  @map("expires_at")
+  attempts  Int       @default(0)
+  usedAt    DateTime? @map("used_at")
+  createdAt DateTime  @default(now()) @map("created_at")
+
+  @@index([usuarioId])
+  @@index([expiresAt])
+  @@map("password_reset_tokens")
 }
 
 model Libro {

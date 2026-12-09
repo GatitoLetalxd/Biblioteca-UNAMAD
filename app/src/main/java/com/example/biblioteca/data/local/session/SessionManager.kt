@@ -42,6 +42,10 @@ class SessionManager(context: Context) {
         prefs.edit().putString(KEY_TOKEN, token).apply()
     }
 
+    fun actualizarEmail(email: String) {
+        prefs.edit().putString(KEY_EMAIL, email).apply()
+    }
+
     fun getAuthToken(): String? {
         return prefs.getString(KEY_TOKEN, null)
     }

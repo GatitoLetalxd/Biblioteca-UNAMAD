@@ -11,6 +11,8 @@ data class Usuario(
     val email: String = "",
     val rol: RolUsuario = RolUsuario.ESTUDIANTE,
     val activo: Boolean = true,
+    val debeCambiarPassword: Boolean = false,
+    val googleVinculado: Boolean = false,
     val fechaRegistro: Long = System.currentTimeMillis()
 ) {
     val nombreCompleto: String get() = "$nombre $apellidos".trim()

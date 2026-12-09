@@ -1,8 +1,13 @@
+import * as crypto from 'crypto';
 import { prisma } from '../config/prisma';
 import { RolUsuario } from '@prisma/client';
 import { hashPassword } from '../utils/hash';
 import { AppError } from '../middlewares/error.middleware';
 import { z } from 'zod';
+
+export const adminUpdateEmailSchema = z.object({
+  nuevoEmail: z.string().trim().toLowerCase().email('Ingresa un correo electrónico válido')
+});
 
 export const crearPersonalSchema = z.object({
   codigo: z.string().min(3, 'El código de personal debe tener al menos 3 caracteres'),
@@ -99,5 +104,139 @@ export class AdminService {
       },
       orderBy: { nombre: 'asc' }
     });
+  }
+
+  /**
+   * Buscar usuarios de cualquier rol por código, nombre, apellido o correo
+   */
+  async buscarUsuarios(query?: string) {
+    const clean = query?.trim() ?? '';
+    const where = clean
+      ? {
+          OR: [
+            { codigo: { contains: clean, mode: 'insensitive' as const } },
+            { nombre: { contains: clean, mode: 'insensitive' as const } },
+            { apellido: { contains: clean, mode: 'insensitive' as const } },
+            { email: { contains: clean, mode: 'insensitive' as const } }
+          ]
+        }
+      : {};
+
+    const usuarios = await prisma.usuario.findMany({
+      where,
+      select: {
+        id: true,
+        codigo: true,
+        nombre: true,
+        apellido: true,
+        carrera: true,
+        telefono: true,
+        email: true,
+        rol: true,
+        activo: true,
+        debeCambiarPassword: true,
+        googleId: true,
+        createdAt: true
+      },
+      orderBy: { nombre: 'asc' },
+      take: 50
+    });
+
+    return usuarios.map(({ googleId, ...rest }) => ({
+      ...rest,
+      googleVinculado: Boolean(googleId)
+    }));
+  }
+
+  /**
+   * Genera una contraseña temporal legible y obliga al usuario a cambiarla al entrar
+   */
+  async restablecerPasswordUsuario(targetUserId: number, adminUserId: number) {
+    if (targetUserId === adminUserId) {
+      throw new AppError('No puedes restablecer tu propia contraseña desde esta acción.', 400);
+    }
+
+    const target = await prisma.usuario.findUnique({ where: { id: targetUserId } });
+    if (!target) {
+      throw new AppError('Usuario no encontrado', 404);
+    }
+
+    const charset = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+    const randomBytes = crypto.randomBytes(6);
+    const suffix = Array.from(randomBytes)
+      .map((b) => charset[b % charset.length])
+      .join('');
+    const passwordTemporal = `UN-${suffix}`;
+    const hashedTemp = await hashPassword(passwordTemporal);
+    const now = new Date();
+
+    await prisma.$transaction([
+      prisma.usuario.update({
+        where: { id: targetUserId },
+        data: {
+          password: hashedTemp,
+          debeCambiarPassword: true
+        }
+      }),
+      prisma.passwordResetToken.updateMany({
+        where: { usuarioId: targetUserId, usedAt: null },
+        data: { usedAt: now }
+      })
+    ]);
+
+    return {
+      usuarioId: target.id,
+      codigo: target.codigo,
+      nombreCompleto: `${target.nombre} ${target.apellido}`.trim(),
+      email: target.email,
+      passwordTemporal,
+      debeCambiarPassword: true
+    };
+  }
+
+  /**
+   * Corrige o actualiza el correo electrónico de un usuario desde administración
+   */
+  async actualizarEmailUsuario(targetUserId: number, dto: unknown) {
+    const validated = adminUpdateEmailSchema.parse(dto);
+    const target = await prisma.usuario.findUnique({ where: { id: targetUserId } });
+    if (!target) {
+      throw new AppError('Usuario no encontrado', 404);
+    }
+
+    const conflicto = await prisma.usuario.findFirst({
+      where: {
+        email: validated.nuevoEmail,
+        NOT: { id: targetUserId }
+      }
+    });
+    if (conflicto) {
+      throw new AppError('Ese correo electrónico ya pertenece a otro usuario', 409);
+    }
+
+    const updated = await prisma.usuario.update({
+      where: { id: targetUserId },
+      data: { email: validated.nuevoEmail },
+      select: {
+        id: true,
+        codigo: true,
+        nombre: true,
+        apellido: true,
+        carrera: true,
+        telefono: true,
+        email: true,
+        rol: true,
+        activo: true,
+        debeCambiarPassword: true,
+        googleId: true,
+        createdAt: true
+      }
+    });
+
+    const { googleId, ...rest } = updated;
+    return {
+      ...rest,
+      googleVinculado: Boolean(googleId)
+    };
   }
 }

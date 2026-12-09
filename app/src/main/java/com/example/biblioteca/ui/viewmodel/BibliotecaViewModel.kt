@@ -1,8 +1,10 @@
 package com.example.biblioteca.ui.viewmodel
 
+import android.util.Patterns
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
+import com.example.biblioteca.data.remote.dto.AdminResetPasswordResponseData
 import com.example.biblioteca.data.repository.BibliotecaRepository
 import com.example.biblioteca.model.BibliotecaStats
 import com.example.biblioteca.model.EstadoMulta
@@ -39,14 +41,39 @@ data class LoginUiState(
 
 data class RegistroUiState(
     val codigo: String = "",
+    val email: String = "",
     val password: String = "",
     val nombre: String = "",
     val apellido: String = "",
     val carrera: String = "Ingeniería de Sistemas e Informática",
     val telefono: String = "",
+    val googleIdToken: String? = null,
     val isLoading: Boolean = false,
     val error: String? = null,
     val passwordVisible: Boolean = false
+)
+
+data class RecuperarPasswordUiState(
+    val isOpen: Boolean = false,
+    val paso: Int = 1, // 1: solicitar código, 2: ingresar OTP y nueva contraseña
+    val identificador: String = "",
+    val correoEnmascarado: String? = null,
+    val expiraEnMinutos: Int = 15,
+    val codigoOtp: String = "",
+    val nuevaPassword: String = "",
+    val confirmarPassword: String = "",
+    val isLoading: Boolean = false,
+    val error: String? = null,
+    val info: String? = null
+)
+
+data class AdminUsuariosUiState(
+    val isOpen: Boolean = false,
+    val query: String = "",
+    val usuarios: List<Usuario> = emptyList(),
+    val isLoading: Boolean = false,
+    val error: String? = null,
+    val ultimoReset: AdminResetPasswordResponseData? = null
 )
 
 enum class OrdenamientoCatalogo(val label: String) {
@@ -108,6 +135,15 @@ class BibliotecaViewModel(
     private val _registroUiState = MutableStateFlow(RegistroUiState())
     val registroUiState: StateFlow<RegistroUiState> = _registroUiState.asStateFlow()
 
+    private val _recuperarPasswordUiState = MutableStateFlow(RecuperarPasswordUiState())
+    val recuperarPasswordUiState: StateFlow<RecuperarPasswordUiState> = _recuperarPasswordUiState.asStateFlow()
+
+    private val _adminUsuariosUiState = MutableStateFlow(AdminUsuariosUiState())
+    val adminUsuariosUiState: StateFlow<AdminUsuariosUiState> = _adminUsuariosUiState.asStateFlow()
+
+    private val _isGoogleLoading = MutableStateFlow(false)
+    val isGoogleLoading: StateFlow<Boolean> = _isGoogleLoading.asStateFlow()
+
     // Control de Tema (Claro / Oscuro / Sistema)
     private val _themeMode = MutableStateFlow(repository.obtenerThemeMode())
     val themeMode: StateFlow<ThemeMode> = _themeMode.asStateFlow()
@@ -158,6 +194,10 @@ class BibliotecaViewModel(
         _registroUiState.update { it.copy(codigo = filtered, error = null) }
     }
 
+    fun onRegistroEmailChange(newEmail: String) {
+        _registroUiState.update { it.copy(email = newEmail.trim(), error = null) }
+    }
+
     fun onRegistroPasswordChange(newPassword: String) {
         _registroUiState.update { it.copy(password = newPassword, error = null) }
     }
@@ -183,42 +223,65 @@ class BibliotecaViewModel(
         _registroUiState.update { it.copy(passwordVisible = !it.passwordVisible) }
     }
 
+    fun cancelarOnboardingGoogle() {
+        _registroUiState.value = RegistroUiState()
+    }
+
     fun registrarEstudiante(onSuccess: () -> Unit) {
         val state = _registroUiState.value
+        val isGoogleOnboarding = state.googleIdToken != null
+
         if (state.codigo.length != 8) {
             _registroUiState.update { it.copy(error = "El código de estudiante debe tener exactamente 8 dígitos numéricos") }
             return
         }
-        if (state.password.length < 6) {
+        if (!isGoogleOnboarding && (state.email.isBlank() || !Patterns.EMAIL_ADDRESS.matcher(state.email).matches())) {
+            _registroUiState.update { it.copy(error = "Por favor ingresa un correo electrónico válido") }
+            return
+        }
+        if (!isGoogleOnboarding && state.password.length < 6) {
             _registroUiState.update { it.copy(error = "La contraseña debe tener al menos 6 caracteres") }
             return
         }
-        if (state.nombre.isBlank()) {
-            _registroUiState.update { it.copy(error = "Por favor ingresa tu primer nombre") }
+        if (state.nombre.trim().length < 2) {
+            _registroUiState.update { it.copy(error = "Por favor ingresa tu primer nombre (mínimo 2 caracteres)") }
             return
         }
-        if (state.apellido.isBlank()) {
-            _registroUiState.update { it.copy(error = "Por favor ingresa tu primer apellido") }
+        if (state.apellido.trim().length < 2) {
+            _registroUiState.update { it.copy(error = "Por favor ingresa tu primer apellido (mínimo 2 caracteres)") }
             return
         }
-        if (state.telefono.isBlank()) {
+        if (state.telefono.trim().length < 6) {
             _registroUiState.update { it.copy(error = "Por favor ingresa tu número de teléfono de contacto") }
             return
         }
 
         viewModelScope.launch {
             _registroUiState.update { it.copy(isLoading = true, error = null) }
-            val result = repository.registrarEstudiante(
-                codigo = state.codigo,
-                password = state.password,
-                nombre = state.nombre,
-                apellido = state.apellido,
-                carrera = state.carrera,
-                telefono = state.telefono
-            )
+            val result = if (isGoogleOnboarding) {
+                repository.completarRegistroGoogle(
+                    idToken = state.googleIdToken!!,
+                    codigo = state.codigo,
+                    nombre = state.nombre,
+                    apellido = state.apellido,
+                    carrera = state.carrera,
+                    telefono = state.telefono
+                )
+            } else {
+                repository.registrarEstudiante(
+                    codigo = state.codigo,
+                    password = state.password,
+                    nombre = state.nombre,
+                    apellido = state.apellido,
+                    carrera = state.carrera,
+                    telefono = state.telefono,
+                    email = state.email
+                )
+            }
             result.fold(
                 onSuccess = { usuario ->
                     _usuarioActual.value = usuario
+                    _isOnline.value = true
                     _registroUiState.value = RegistroUiState()
                     _mensajeNotificacion.value = "¡Bienvenido, ${usuario.nombreCompleto}! Cuenta creada exitosamente."
                     onSuccess()
@@ -316,6 +379,10 @@ class BibliotecaViewModel(
         repository.cerrarSesion()
         _usuarioActual.value = null
         _loginUiState.value = LoginUiState()
+        _registroUiState.value = RegistroUiState()
+        _recuperarPasswordUiState.value = RecuperarPasswordUiState()
+        _adminUsuariosUiState.value = AdminUsuariosUiState()
+        _isGoogleLoading.value = false
         _searchQuery.value = ""
         _categoriaSeleccionada.value = null
         _formatoSeleccionado.value = null
@@ -336,6 +403,292 @@ class BibliotecaViewModel(
         _libroSeleccionadoParaPrestamo.value = null
         _libroSeleccionadoParaVisor.value = null
         _mensajeNotificacion.value = "Sesión cerrada correctamente."
+    }
+
+    // -------------------------------------------------------------------------
+    // RECUPERACIÓN DE CONTRASEÑA (OTP), GOOGLE OAUTH, PERFIL Y ADMIN
+    // -------------------------------------------------------------------------
+
+    fun abrirRecuperarPassword() {
+        val currentLoginCode = _loginUiState.value.codigo.trim()
+        _recuperarPasswordUiState.value = RecuperarPasswordUiState(
+            isOpen = true,
+            identificador = currentLoginCode
+        )
+    }
+
+    fun cerrarRecuperarPassword() {
+        _recuperarPasswordUiState.value = RecuperarPasswordUiState()
+    }
+
+    fun onRecuperarIdentificadorChange(value: String) {
+        _recuperarPasswordUiState.update { it.copy(identificador = value, error = null) }
+    }
+
+    fun onRecuperarOtpChange(value: String) {
+        val digits = value.filter { it.isDigit() }.take(6)
+        _recuperarPasswordUiState.update { it.copy(codigoOtp = digits, error = null) }
+    }
+
+    fun onRecuperarNuevaPassChange(value: String) {
+        _recuperarPasswordUiState.update { it.copy(nuevaPassword = value, error = null) }
+    }
+
+    fun onRecuperarConfirmarPassChange(value: String) {
+        _recuperarPasswordUiState.update { it.copy(confirmarPassword = value, error = null) }
+    }
+
+    fun volverAPasoSolicitarOtp() {
+        _recuperarPasswordUiState.update {
+            it.copy(paso = 1, codigoOtp = "", error = null, info = null)
+        }
+    }
+
+    fun solicitarCodigoRecuperacion() {
+        val identificador = _recuperarPasswordUiState.value.identificador.trim()
+        if (identificador.length < 3) {
+            _recuperarPasswordUiState.update {
+                it.copy(error = "Ingresa tu código universitario o correo registrado")
+            }
+            return
+        }
+        viewModelScope.launch {
+            _recuperarPasswordUiState.update { it.copy(isLoading = true, error = null, info = null) }
+            val result = repository.solicitarRecuperacionPassword(identificador)
+            result.fold(
+                onSuccess = { data ->
+                    val infoMsg = if (!data.correoEnmascarado.isNullOrBlank()) {
+                        "Enviamos un código de 6 dígitos a ${data.correoEnmascarado} (válido ${data.expiraEnMinutos} min)."
+                    } else {
+                        "Si la cuenta existe y está activa, enviamos un código de 6 dígitos al correo registrado (válido ${data.expiraEnMinutos} min)."
+                    }
+                    _recuperarPasswordUiState.update {
+                        it.copy(
+                            isLoading = false,
+                            paso = 2,
+                            correoEnmascarado = data.correoEnmascarado,
+                            expiraEnMinutos = data.expiraEnMinutos,
+                            info = infoMsg
+                        )
+                    }
+                },
+                onFailure = { error ->
+                    _recuperarPasswordUiState.update {
+                        it.copy(isLoading = false, error = error.message ?: "No se pudo solicitar el código")
+                    }
+                }
+            )
+        }
+    }
+
+    fun confirmarResetConOtp() {
+        val state = _recuperarPasswordUiState.value
+        if (state.codigoOtp.length != 6) {
+            _recuperarPasswordUiState.update { it.copy(error = "Ingresa el código OTP de 6 dígitos") }
+            return
+        }
+        if (state.nuevaPassword.length < 6) {
+            _recuperarPasswordUiState.update { it.copy(error = "La nueva contraseña debe tener al menos 6 caracteres") }
+            return
+        }
+        if (state.nuevaPassword != state.confirmarPassword) {
+            _recuperarPasswordUiState.update { it.copy(error = "Las contraseñas no coinciden") }
+            return
+        }
+
+        viewModelScope.launch {
+            _recuperarPasswordUiState.update { it.copy(isLoading = true, error = null) }
+            val result = repository.restablecerPasswordConOtp(
+                identificador = state.identificador,
+                codigoOtp = state.codigoOtp,
+                nuevaPassword = state.nuevaPassword
+            )
+            result.fold(
+                onSuccess = { msg ->
+                    val savedId = state.identificador.trim()
+                    _recuperarPasswordUiState.value = RecuperarPasswordUiState()
+                    _loginUiState.update { it.copy(codigo = savedId, password = "", error = null) }
+                    _mensajeNotificacion.value = msg
+                },
+                onFailure = { error ->
+                    _recuperarPasswordUiState.update {
+                        it.copy(isLoading = false, error = error.message ?: "No se pudo restablecer la contraseña")
+                    }
+                }
+            )
+        }
+    }
+
+    fun reportarErrorLogin(message: String) {
+        _loginUiState.update { it.copy(error = message, isLoading = false) }
+    }
+
+    fun iniciarSesionConGoogle(idToken: String) {
+        viewModelScope.launch {
+            _isGoogleLoading.value = true
+            _loginUiState.update { it.copy(error = null) }
+            val result = repository.autenticarConGoogle(idToken)
+            _isGoogleLoading.value = false
+            result.fold(
+                onSuccess = { loginResult ->
+                    when (loginResult) {
+                        is BibliotecaRepository.GoogleLoginResult.Authenticated -> {
+                            _usuarioActual.value = loginResult.usuario
+                            _isOnline.value = true
+                            _loginUiState.value = LoginUiState()
+                            _mensajeNotificacion.value = "¡Bienvenido, ${loginResult.usuario.nombreCompleto}!"
+                        }
+                        is BibliotecaRepository.GoogleLoginResult.NeedsRegistration -> {
+                            _registroUiState.value = RegistroUiState(
+                                email = loginResult.email,
+                                nombre = loginResult.nombre,
+                                apellido = loginResult.apellido,
+                                googleIdToken = loginResult.idToken
+                            )
+                            _mensajeNotificacion.value = "Cuenta Google verificada. Completa tus datos académicos."
+                        }
+                    }
+                },
+                onFailure = { error ->
+                    _loginUiState.update {
+                        it.copy(error = error.message ?: "No se pudo autenticar con Google")
+                    }
+                }
+            )
+        }
+    }
+
+    fun cambiarPasswordActual(
+        passwordActual: String?,
+        nuevaPassword: String,
+        onSuccess: () -> Unit,
+        onError: (String) -> Unit
+    ) {
+        if (nuevaPassword.trim().length < 6) {
+            onError("La nueva contraseña debe tener al menos 6 caracteres")
+            return
+        }
+        viewModelScope.launch {
+            val result = repository.cambiarPassword(passwordActual, nuevaPassword)
+            result.fold(
+                onSuccess = { updated ->
+                    _usuarioActual.value = updated
+                    _mensajeNotificacion.value = "Contraseña actualizada correctamente."
+                    onSuccess()
+                },
+                onFailure = { error ->
+                    onError(error.message ?: "No se pudo actualizar la contraseña")
+                }
+            )
+        }
+    }
+
+    fun actualizarEmailActual(
+        nuevoEmail: String,
+        passwordActual: String?,
+        onSuccess: () -> Unit,
+        onError: (String) -> Unit
+    ) {
+        val cleanEmail = nuevoEmail.trim()
+        if (cleanEmail.isBlank() || !Patterns.EMAIL_ADDRESS.matcher(cleanEmail).matches()) {
+            onError("Ingresa un correo electrónico válido")
+            return
+        }
+        viewModelScope.launch {
+            val result = repository.actualizarEmail(cleanEmail, passwordActual)
+            result.fold(
+                onSuccess = { updated ->
+                    _usuarioActual.value = updated
+                    _mensajeNotificacion.value = "Correo actualizado a ${updated.email}"
+                    onSuccess()
+                },
+                onFailure = { error ->
+                    onError(error.message ?: "No se pudo actualizar el correo electrónico")
+                }
+            )
+        }
+    }
+
+    fun abrirGestionUsuariosAdmin() {
+        _adminUsuariosUiState.value = AdminUsuariosUiState(isOpen = true, isLoading = true)
+        buscarUsuariosAdmin("")
+    }
+
+    fun cerrarGestionUsuariosAdmin() {
+        _adminUsuariosUiState.value = AdminUsuariosUiState()
+    }
+
+    fun limpiarUltimoResetAdmin() {
+        _adminUsuariosUiState.update { it.copy(ultimoReset = null) }
+    }
+
+    fun buscarUsuariosAdmin(query: String) {
+        _adminUsuariosUiState.update { it.copy(query = query, isLoading = true, error = null) }
+        viewModelScope.launch {
+            val result = repository.buscarUsuariosAdmin(query)
+            result.fold(
+                onSuccess = { lista ->
+                    _adminUsuariosUiState.update {
+                        it.copy(usuarios = lista, isLoading = false, error = null)
+                    }
+                },
+                onFailure = { error ->
+                    _adminUsuariosUiState.update {
+                        it.copy(isLoading = false, error = error.message ?: "Error al buscar usuarios")
+                    }
+                }
+            )
+        }
+    }
+
+    fun restablecerPasswordUsuarioAdmin(usuarioId: Long) {
+        _adminUsuariosUiState.update { it.copy(isLoading = true, error = null) }
+        viewModelScope.launch {
+            val result = repository.restablecerPasswordPorAdmin(usuarioId)
+            result.fold(
+                onSuccess = { resetData ->
+                    _adminUsuariosUiState.update {
+                        it.copy(isLoading = false, ultimoReset = resetData)
+                    }
+                    _mensajeNotificacion.value = "Contraseña temporal generada para ${resetData.codigo}."
+                },
+                onFailure = { error ->
+                    _adminUsuariosUiState.update {
+                        it.copy(isLoading = false, error = error.message ?: "No se pudo restablecer la clave")
+                    }
+                }
+            )
+        }
+    }
+
+    fun actualizarEmailUsuarioAdmin(
+        usuarioId: Long,
+        nuevoEmail: String,
+        onSuccess: () -> Unit,
+        onError: (String) -> Unit
+    ) {
+        val cleanEmail = nuevoEmail.trim()
+        if (cleanEmail.isBlank() || !Patterns.EMAIL_ADDRESS.matcher(cleanEmail).matches()) {
+            onError("Ingresa un correo electrónico válido")
+            return
+        }
+        viewModelScope.launch {
+            val result = repository.actualizarEmailPorAdmin(usuarioId, cleanEmail)
+            result.fold(
+                onSuccess = { updated ->
+                    _adminUsuariosUiState.update { state ->
+                        state.copy(
+                            usuarios = state.usuarios.map { if (it.id == updated.id) updated else it }
+                        )
+                    }
+                    _mensajeNotificacion.value = "Correo actualizado para ${updated.codigo}."
+                    onSuccess()
+                },
+                onFailure = { error ->
+                    onError(error.message ?: "No se pudo actualizar el correo")
+                }
+            )
+        }
     }
 
     // -------------------------------------------------------------------------

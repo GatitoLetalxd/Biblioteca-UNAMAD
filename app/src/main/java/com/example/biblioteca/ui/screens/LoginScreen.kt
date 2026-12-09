@@ -21,12 +21,14 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.AccountCircle
 import androidx.compose.material.icons.filled.AdminPanelSettings
 import androidx.compose.material.icons.filled.Badge
 import androidx.compose.material.icons.filled.Bolt
 import androidx.compose.material.icons.filled.ErrorOutline
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.School
+import androidx.compose.material.icons.filled.Security
 import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material3.Button
@@ -34,6 +36,7 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -45,11 +48,13 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
@@ -63,6 +68,8 @@ import androidx.compose.ui.unit.sp
 import com.example.biblioteca.R
 import com.example.biblioteca.model.RolUsuario
 import com.example.biblioteca.ui.theme.AmberAccent
+import com.example.biblioteca.util.GoogleAuthHelper
+import kotlinx.coroutines.launch
 
 
 import com.example.biblioteca.ui.viewmodel.BibliotecaViewModel
@@ -74,7 +81,10 @@ fun LoginScreen(
     modifier: Modifier = Modifier
 ) {
     val loginState by viewModel.loginUiState.collectAsState()
+    val isGoogleLoading by viewModel.isGoogleLoading.collectAsState()
     val focusManager = LocalFocusManager.current
+    val context = LocalContext.current
+    val coroutineScope = rememberCoroutineScope()
 
     Box(
         modifier = modifier
@@ -195,12 +205,12 @@ fun LoginScreen(
                         Spacer(modifier = Modifier.height(14.dp))
                     }
 
-                    // Campo de Código
+                    // Campo de Código o Correo
                     OutlinedTextField(
                         value = loginState.codigo,
                         onValueChange = { viewModel.onLoginCodigoChange(it) },
-                        label = { Text("Código Universitario / ID") },
-                        placeholder = { Text("Ej: 20230451 o BIBLIO-01") },
+                        label = { Text("Código Universitario o Correo") },
+                        placeholder = { Text("Ej: 20230451 o tu correo") },
                         leadingIcon = {
                             Icon(
                                 imageVector = Icons.Default.Badge,
@@ -256,7 +266,25 @@ fun LoginScreen(
                         modifier = Modifier.fillMaxWidth()
                     )
 
-                    Spacer(modifier = Modifier.height(20.dp))
+                    Spacer(modifier = Modifier.height(6.dp))
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.End
+                    ) {
+                        TextButton(
+                            onClick = { viewModel.abrirRecuperarPassword() }
+                        ) {
+                            Text(
+                                text = "¿Olvidaste tu contraseña?",
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = MaterialTheme.colorScheme.primary
+                            )
+                        }
+                    }
+
+                    Spacer(modifier = Modifier.height(8.dp))
 
                     // Botón Principal de Acceso
                     Button(
@@ -264,7 +292,7 @@ fun LoginScreen(
                             focusManager.clearFocus()
                             viewModel.iniciarSesion()
                         },
-                        enabled = !loginState.isLoading,
+                        enabled = !loginState.isLoading && !isGoogleLoading,
                         shape = RoundedCornerShape(12.dp),
                         colors = ButtonDefaults.buttonColors(
                             containerColor = MaterialTheme.colorScheme.primary,
@@ -285,6 +313,69 @@ fun LoginScreen(
                                 text = "INGRESAR AL SISTEMA",
                                 fontWeight = FontWeight.Bold,
                                 fontSize = 14.sp
+                            )
+                        }
+                    }
+
+                    Spacer(modifier = Modifier.height(12.dp))
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        HorizontalDivider(modifier = Modifier.weight(1f))
+                        Text(
+                            text = "  o  ",
+                            fontSize = 11.sp,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        HorizontalDivider(modifier = Modifier.weight(1f))
+                    }
+
+                    Spacer(modifier = Modifier.height(12.dp))
+
+                    // Botón OAuth con Google
+                    OutlinedButton(
+                        onClick = {
+                            focusManager.clearFocus()
+                            coroutineScope.launch {
+                                val tokenResult = GoogleAuthHelper.requestGoogleIdToken(context)
+                                tokenResult.fold(
+                                    onSuccess = { idToken ->
+                                        viewModel.iniciarSesionConGoogle(idToken)
+                                    },
+                                    onFailure = { error ->
+                                        viewModel.reportarErrorLogin(
+                                            error.message ?: "No se pudo conectar con Google"
+                                        )
+                                    }
+                                )
+                            }
+                        },
+                        enabled = !loginState.isLoading && !isGoogleLoading,
+                        shape = RoundedCornerShape(12.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(46.dp)
+                    ) {
+                        if (isGoogleLoading) {
+                            CircularProgressIndicator(
+                                modifier = Modifier.size(18.dp),
+                                strokeWidth = 2.dp
+                            )
+                        } else {
+                            Icon(
+                                imageVector = Icons.Default.AccountCircle,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text(
+                                text = "Continuar con Google",
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 13.sp,
+                                color = MaterialTheme.colorScheme.onSurface
                             )
                         }
                     }
@@ -393,13 +484,43 @@ fun LoginScreen(
                         Spacer(modifier = Modifier.width(8.dp))
                         Column(horizontalAlignment = Alignment.Start) {
                             Text(
-                                text = "Entrar como Bibliotecario / Admin",
+                                text = "Entrar como Bibliotecario",
                                 fontWeight = FontWeight.Bold,
                                 fontSize = 13.sp,
                                 color = MaterialTheme.colorScheme.onSurface
                             )
                             Text(
                                 text = "Carlos Gutiérrez (BIBLIO-01) • Ventanilla",
+                                fontSize = 10.sp,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+
+                    Spacer(modifier = Modifier.height(8.dp))
+
+                    // Botón Demo Administrador
+                    OutlinedButton(
+                        onClick = { viewModel.iniciarSesionRapida(RolUsuario.ADMIN) },
+                        shape = RoundedCornerShape(12.dp),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Security,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Column(horizontalAlignment = Alignment.Start) {
+                            Text(
+                                text = "Entrar como Administrador",
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 13.sp,
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                            Text(
+                                text = "Ronald Vásquez (ADMIN-01) • Dirección",
                                 fontSize = 10.sp,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )

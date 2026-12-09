@@ -67,10 +67,13 @@ import androidx.compose.ui.unit.sp
 import com.example.biblioteca.R
 import com.example.biblioteca.ui.theme.ThemeMode
 import com.example.biblioteca.ui.components.ConnectivityStatusBanner
+import com.example.biblioteca.ui.dialogs.CambiarPasswordDialog
 import com.example.biblioteca.ui.dialogs.DigitalViewerDialog
 import com.example.biblioteca.ui.dialogs.GestionMultasDialog
+import com.example.biblioteca.ui.dialogs.GestionUsuariosAdminDialog
 import com.example.biblioteca.ui.dialogs.NuevoPrestamoDialog
 import com.example.biblioteca.ui.dialogs.RechazoSolicitudDialog
+import com.example.biblioteca.ui.dialogs.RecuperarPasswordDialog
 import com.example.biblioteca.ui.dialogs.RegistroLibroDialog
 import com.example.biblioteca.ui.dialogs.ReportesDialog
 import com.example.biblioteca.ui.dialogs.SolicitarPrestamoDialog
@@ -130,6 +133,11 @@ fun BibliotecaApp(
     // Panel Administrativo de Base de Datos e Inventario
     val isPanelInventarioOpen by viewModel.isPanelInventarioOpen.collectAsState()
 
+    // Recuperación de contraseña, onboarding Google y administración de usuarios
+    val recuperarPasswordState by viewModel.recuperarPasswordUiState.collectAsState()
+    val registroState by viewModel.registroUiState.collectAsState()
+    val adminUsuariosState by viewModel.adminUsuariosUiState.collectAsState()
+
 
     // Mostrar Notificaciones tipo Snackbar
     LaunchedEffect(mensajeNotificacion) {
@@ -150,6 +158,12 @@ fun BibliotecaApp(
         }
     }
 
+    LaunchedEffect(registroState.googleIdToken) {
+        if (registroState.googleIdToken != null) {
+            showRegistroScreen = true
+        }
+    }
+
     // SI NO HAY USUARIO AUTENTICADO -> MOSTRAR PANTALLA DE LOGIN O REGISTRO
     if (usuarioActual == null) {
         if (showRegistroScreen) {
@@ -163,6 +177,13 @@ fun BibliotecaApp(
                 viewModel = viewModel,
                 onNavigateToRegistro = { showRegistroScreen = true },
                 modifier = modifier
+            )
+        }
+
+        if (recuperarPasswordState.isOpen) {
+            RecuperarPasswordDialog(
+                viewModel = viewModel,
+                onDismiss = { viewModel.cerrarRecuperarPassword() }
             )
         }
         return
@@ -502,6 +523,27 @@ fun BibliotecaApp(
             PanelInventarioDatabaseScreen(
                 viewModel = viewModel,
                 onClose = { viewModel.cerrarPanelInventario() }
+            )
+        }
+
+        // Panel Exclusivo Admin: Restablecimiento de claves y corrección de correos
+        if (adminUsuariosState.isOpen && usuario.esAdmin) {
+            GestionUsuariosAdminDialog(
+                viewModel = viewModel,
+                onDismiss = { viewModel.cerrarGestionUsuariosAdmin() }
+            )
+        }
+
+        // Diálogo obligatorio de cambio de contraseña tras reset temporal por Administrador
+        if (usuario.debeCambiarPassword) {
+            CambiarPasswordDialog(
+                isObligatorio = true,
+                googleVinculado = usuario.googleVinculado,
+                onDismiss = {},
+                onCerrarSesion = { viewModel.cerrarSesion() },
+                onConfirm = { passwordActual, nuevaPassword, onSuccess, onError ->
+                    viewModel.cambiarPasswordActual(passwordActual, nuevaPassword, onSuccess, onError)
+                }
             )
         }
     }

@@ -54,6 +54,15 @@ interface UsuarioDao {
     @Query("SELECT * FROM usuarios WHERE codigo = :codigo LIMIT 1")
     suspend fun getUsuarioByCodigo(codigo: String): UsuarioEntity?
 
+    @Query("SELECT * FROM usuarios WHERE LOWER(email) = LOWER(:email) LIMIT 1")
+    suspend fun getUsuarioByEmail(email: String): UsuarioEntity?
+
+    @Query("UPDATE usuarios SET email = :email WHERE id = :id")
+    suspend fun updateEmail(id: Long, email: String)
+
+    @Query("UPDATE usuarios SET password = :password, debeCambiarPassword = :debeCambiarPassword WHERE id = :id")
+    suspend fun updatePasswordAndFlag(id: Long, password: String, debeCambiarPassword: Boolean)
+
     @Query("SELECT * FROM usuarios WHERE codigo = :codigo AND password = :password LIMIT 1")
     suspend fun autenticar(codigo: String, password: String): UsuarioEntity?
 
