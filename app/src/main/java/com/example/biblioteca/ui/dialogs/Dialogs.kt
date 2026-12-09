@@ -8,12 +8,9 @@ import android.graphics.pdf.PdfDocument
 import com.example.biblioteca.util.PdfUrlResolver
 import android.net.Uri
 import android.os.Environment
-import android.webkit.WebView
-import android.webkit.WebViewClient
 import android.widget.Toast
 import java.io.File
 import java.io.FileOutputStream
-import java.net.URLEncoder
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -43,7 +40,6 @@ import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Language
 import androidx.compose.material.icons.filled.OpenInNew
 import androidx.compose.material.icons.filled.PictureAsPdf
-import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -83,6 +79,7 @@ import androidx.compose.ui.window.DialogProperties
 import com.example.biblioteca.model.FormatoLibro
 import com.example.biblioteca.model.Libro
 import com.example.biblioteca.ui.components.BookCoverImage
+import com.example.biblioteca.ui.components.NativePdfViewer
 
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -814,7 +811,7 @@ fun DigitalViewerDialog(
     var temaSeleccionado by remember { mutableIntStateOf(0) } // 0: Papel, 1: Sepia, 2: Noche
     var tamanoLetra by remember { mutableIntStateOf(15) } // 13, 15, 18
     var mostrarVisorCompleto by remember { mutableStateOf(false) }
-    var modoVisor by remember { mutableIntStateOf(0) } // 0: Lector Digital Adaptativo, 1: Visor Web / PDF Oficial
+    var modoVisor by remember { mutableIntStateOf(1) } // 1: Visor PDF Oficial (PdfRenderer), 0: Lector de Texto
     var capituloSeleccionadoFiltro by remember { mutableIntStateOf(0) } // 0: Todos, 1..5: Capítulo específico
 
     val fondoPapel = when (temaSeleccionado) {
@@ -967,21 +964,21 @@ fun DigitalViewerDialog(
 
                     Spacer(modifier = Modifier.height(6.dp))
 
-                    // Selector de Modo: [Lector Digital] vs [Visor Web / PDF]
+                    // Selector de Modo: [Visor PDF Oficial] vs [Lector de Texto]
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         FilterChip(
-                            selected = modoVisor == 0,
-                            onClick = { modoVisor = 0 },
-                            label = { Text("Lector de Texto", fontSize = 11.sp, fontWeight = FontWeight.Bold) },
+                            selected = modoVisor == 1,
+                            onClick = { modoVisor = 1 },
+                            label = { Text("Visor PDF Oficial", fontSize = 11.sp, fontWeight = FontWeight.Bold) },
                             modifier = Modifier.weight(1f)
                         )
                         FilterChip(
-                            selected = modoVisor == 1,
-                            onClick = { modoVisor = 1 },
-                            label = { Text("Visor Web / PDF", fontSize = 11.sp, fontWeight = FontWeight.Bold) },
+                            selected = modoVisor == 0,
+                            onClick = { modoVisor = 0 },
+                            label = { Text("Lector de Texto", fontSize = 11.sp, fontWeight = FontWeight.Bold) },
                             modifier = Modifier.weight(1f)
                         )
                     }
@@ -1143,48 +1140,14 @@ fun DigitalViewerDialog(
                             }
                         }
                     } else {
-                        // MODO VISOR WEB / PDF OFICIAL (WebView embebido con Google Docs Viewer)
-                        Column(
+                        // MODO VISOR PDF NATIVO (Descarga cacheada + PdfRenderer)
+                        NativePdfViewer(
+                            pdfUrl = downloadUrl,
+                            onOpenExternal = { abrirEnVisorExterno() },
                             modifier = Modifier
                                 .weight(1f)
                                 .fillMaxWidth()
-                                .border(1.dp, bordePapel, RoundedCornerShape(12.dp))
-                                .clip(RoundedCornerShape(12.dp))
-                                .background(Color.White)
-                        ) {
-                            val googleDocsViewerUrl = remember(downloadUrl) {
-                                try {
-                                    "https://docs.google.com/gview?embedded=true&url=" + URLEncoder.encode(downloadUrl, "UTF-8")
-                                } catch (e: Exception) {
-                                    downloadUrl
-                                }
-                            }
-
-                            AndroidView(
-                                factory = { ctx ->
-                                    WebView(ctx).apply {
-                                        settings.apply {
-                                            javaScriptEnabled = true
-                                            domStorageEnabled = true
-                                            loadWithOverviewMode = true
-                                            useWideViewPort = true
-                                            builtInZoomControls = true
-                                            displayZoomControls = false
-                                        }
-                                        webViewClient = object : WebViewClient() {}
-                                        tag = googleDocsViewerUrl
-                                        loadUrl(googleDocsViewerUrl)
-                                    }
-                                },
-                                update = { webView ->
-                                    if (webView.tag != googleDocsViewerUrl) {
-                                        webView.tag = googleDocsViewerUrl
-                                        webView.loadUrl(googleDocsViewerUrl)
-                                    }
-                                },
-                                modifier = Modifier.fillMaxSize()
-                            )
-                        }
+                        )
                     }
 
                     Spacer(modifier = Modifier.height(10.dp))
@@ -1235,10 +1198,10 @@ fun DigitalViewerDialog(
             ) {
                 Column(
                     modifier = Modifier
+                        .fillMaxSize()
                         .padding(20.dp)
-                        .verticalScroll(rememberScrollState())
                 ) {
-                    // Barra superior
+                    // Barra superior fija
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
@@ -1265,7 +1228,12 @@ fun DigitalViewerDialog(
 
                     Spacer(modifier = Modifier.height(10.dp))
 
-                    // Título y datos del documento con portada miniatura
+                    Column(
+                        modifier = Modifier
+                            .weight(1f)
+                            .verticalScroll(rememberScrollState())
+                    ) {
+                        // Título y datos del documento con portada miniatura
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         verticalAlignment = Alignment.CenterVertically
@@ -1414,10 +1382,11 @@ fun DigitalViewerDialog(
                             }
                         }
                     }
+                    }
 
-                    Spacer(modifier = Modifier.height(14.dp))
+                    Spacer(modifier = Modifier.height(12.dp))
 
-                    // Botones solicitados: Visor en Línea Completo y Descargar PDF
+                    // Botones fijados al pie: Visor en Línea Completo y Descargar PDF
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(10.dp)

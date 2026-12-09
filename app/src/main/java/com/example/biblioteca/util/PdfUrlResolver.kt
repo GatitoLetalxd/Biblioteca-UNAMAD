@@ -15,6 +15,21 @@ object PdfUrlResolver {
     private const val PDF_FORESTAL_AMBIENTAL = "$BASE_STORAGE_URL/storage/libros/94_amb_La_Red_Oculta_de_la_Vida.pdf"
     private const val PDF_LITERATURA_DEFAULT = "$BASE_STORAGE_URL/storage/libros/01_lit_Prohibido_Enamorarse.pdf"
 
+    private fun normalizarUrlAbsoluta(url: String): String {
+        val trimmed = url.trim()
+        if (trimmed.isBlank()) return PDF_LITERATURA_DEFAULT
+        if (trimmed.startsWith("http://", ignoreCase = true) ||
+            trimmed.startsWith("https://", ignoreCase = true)
+        ) {
+            return trimmed
+        }
+        return if (trimmed.startsWith("/")) {
+            "$BASE_STORAGE_URL$trimmed"
+        } else {
+            "$BASE_STORAGE_URL/$trimmed"
+        }
+    }
+
     fun resolverUrlPdf(rawUrl: String?, categoria: String = "", titulo: String = ""): String {
         val cleanUrl = (rawUrl ?: "").trim()
         val titLower = titulo.lowercase()
@@ -39,18 +54,12 @@ object PdfUrlResolver {
                 "algoritmo" in titLower || "estructura" in titLower -> PDF_ALGORITMOS
                 esForestalOAmbiental -> PDF_FORESTAL_AMBIENTAL
                 esSistemasOIngenieria -> PDF_SISTEMAS_SOFTWARE
-                else -> cleanUrl.ifBlank { PDF_LITERATURA_DEFAULT }
+                else -> normalizarUrlAbsoluta(cleanUrl)
             }
         }
 
-        // Si ya es una URL absoluta HTTP/HTTPS
-        if (cleanUrl.isNotBlank() && cleanUrl.startsWith("http", ignoreCase = true)) {
-            return cleanUrl
-        }
-
-        // Si es una ruta relativa del backend (/storage/libros/...)
-        if (cleanUrl.isNotBlank() && cleanUrl.startsWith("/")) {
-            return "$BASE_STORAGE_URL$cleanUrl"
+        if (cleanUrl.isNotBlank()) {
+            return normalizarUrlAbsoluta(cleanUrl)
         }
 
         // Si viene vacía o inválida, asignar según disciplina académica

@@ -490,43 +490,58 @@ class BibliotecaRepository(
     }
 
     /**
-     * Sincroniza los 103 libros del backend en VPS con la base de datos Room local
+     * Sincroniza todo el catálogo paginado del backend en VPS con la base de datos Room local.
      */
     suspend fun sincronizarLibros(): Result<Int> {
         try {
-            val response = apiService.getLibros(page = 1, limit = 150)
-            if (response.isSuccessful && response.body()?.data?.libros != null) {
-                val remoteBooks = response.body()!!.data!!.libros
-                val entities = remoteBooks.map { dto ->
-                    // Resolver y sanear URL para streaming/descarga evitando inconsistencias del seeder
-                    val pdfUrl = PdfUrlResolver.resolverUrlPdf(
-                        rawUrl = dto.archivoUrl,
-                        categoria = dto.categoria,
-                        titulo = dto.titulo
-                    )
+            val remoteBooks = mutableListOf<LibroRemoteDto>()
+            var page = 1
+            var totalPaginas = 1
+            val maxPages = 20
 
-                    LibroEntity(
-                        id = dto.id,
-                        titulo = dto.titulo,
-                        autor = dto.autor,
-                        categoria = dto.categoria,
-                        isbn = dto.isbn,
-                        descripcion = dto.resumen ?: "Recurso digital UNAMAD.",
-                        formato = dto.formato,
-                        ejemplaresTotales = dto.ejemplaresTotales,
-                        ejemplaresDisponibles = dto.ejemplaresDisponibles,
-                        ubicacion = dto.ubicacion,
-                        archivoUrl = pdfUrl,
-                        tamanoMb = dto.tamanoMb,
-                        portadaUrl = dto.portadaUrl?.takeIf { it.isNotBlank() }
-                            ?: resolverPortadaLocal(dto.isbn, dto.titulo)
-                    )
+            do {
+                val response = apiService.getLibros(page = page, limit = 200)
+                val pageData = response.body()?.data
+                if (!response.isSuccessful || pageData == null) {
+                    if (page == 1) {
+                        return Result.failure(Exception("No se pudo conectar con el servidor"))
+                    }
+                    break
                 }
+                remoteBooks.addAll(pageData.libros)
+                totalPaginas = pageData.totalPaginas.coerceAtLeast(1)
+                page++
+            } while (page <= totalPaginas && page <= maxPages)
 
-                libroDao.insertAll(entities)
-                Log.d("BibliotecaRepo", "Sincronizados ${entities.size} libros desde el VPS hacia Room")
-                return Result.success(entities.size)
+            val entities = remoteBooks.map { dto ->
+                // Resolver y sanear URL para streaming/descarga evitando inconsistencias del seeder
+                val pdfUrl = PdfUrlResolver.resolverUrlPdf(
+                    rawUrl = dto.archivoUrl,
+                    categoria = dto.categoria,
+                    titulo = dto.titulo
+                )
+
+                LibroEntity(
+                    id = dto.id,
+                    titulo = dto.titulo,
+                    autor = dto.autor,
+                    categoria = dto.categoria,
+                    isbn = dto.isbn,
+                    descripcion = dto.resumen ?: "Recurso digital UNAMAD.",
+                    formato = dto.formato,
+                    ejemplaresTotales = dto.ejemplaresTotales,
+                    ejemplaresDisponibles = dto.ejemplaresDisponibles,
+                    ubicacion = dto.ubicacion,
+                    archivoUrl = pdfUrl,
+                    tamanoMb = dto.tamanoMb,
+                    portadaUrl = dto.portadaUrl?.takeIf { it.isNotBlank() }
+                        ?: resolverPortadaLocal(dto.isbn, dto.titulo)
+                )
             }
+
+            libroDao.insertAll(entities)
+            Log.d("BibliotecaRepo", "Sincronizados ${entities.size} libros desde el VPS hacia Room")
+            return Result.success(entities.size)
         } catch (e: Exception) {
             Log.w("BibliotecaRepo", "No se pudo sincronizar catálogo con VPS (usando caché Room): ${e.message}")
         }

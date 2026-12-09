@@ -176,6 +176,22 @@ class BibliotecaLogicTest {
             "https://biblioteca.moondev.online/storage/libros/77_ing_Patrones_de_diseo.pdf",
             PdfUrlResolver.resolverUrlPdf("01_lit_Prohibido_Enamorarse.pdf", "Ingeniería de Sistemas", "")
         )
+        assertEquals(
+            "https://biblioteca.moondev.online/storage/libros/94_amb_La_Red_Oculta_de_la_Vida.pdf",
+            PdfUrlResolver.resolverUrlPdf("/storage/libros/02_lit_Entre_Visillos_Carmen_Martin_Gaite.pdf", "Ingeniería Forestal", "Ecosistemas")
+        )
+        assertEquals(
+            "https://biblioteca.moondev.online/storage/libros/01_lit_Prohibido_Enamorarse.pdf",
+            PdfUrlResolver.resolverUrlPdf("/storage/libros/01_lit_Prohibido_Enamorarse.pdf", "Literatura y Filosofía", "Prohibido Enamorarse")
+        )
+        assertEquals(
+            "https://biblioteca.moondev.online/storage/libros/02_lit_Entre_Visillos_Carmen_Martin_Gaite.pdf",
+            PdfUrlResolver.resolverUrlPdf("/storage/libros/02_lit_Entre_Visillos_Carmen_Martin_Gaite.pdf", "Literatura y Filosofía", "Entre Visillos Carmen Martin Gaite")
+        )
+        assertEquals(
+            "https://biblioteca.moondev.online/storage/libros/03_lit_El_Extranjero_Albert_Camus.pdf",
+            PdfUrlResolver.resolverUrlPdf("/storage/libros/03_lit_El_Extranjero_Albert_Camus.pdf", "Literatura y Filosofía", "El Extranjero Albert Camus")
+        )
     }
 
     @Test
