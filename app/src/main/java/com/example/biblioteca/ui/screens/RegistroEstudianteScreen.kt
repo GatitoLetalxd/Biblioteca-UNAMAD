@@ -1,5 +1,6 @@
 package com.example.biblioteca.ui.screens
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -93,6 +94,11 @@ fun RegistroEstudianteScreen(
     val state by viewModel.registroUiState.collectAsState()
     var expandedDropdown by remember { mutableStateOf(false) }
     val isGoogleOnboarding = state.googleIdToken != null
+
+    BackHandler(enabled = !state.isLoading) {
+        if (isGoogleOnboarding) viewModel.cancelarOnboardingGoogle()
+        onNavigateToLogin()
+    }
 
     Box(
         modifier = modifier
