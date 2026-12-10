@@ -3,7 +3,7 @@
 
 ![Android](https://img.shields.io/badge/Android-Kotlin%202.2-green.svg?logo=android&logoColor=white)
 ![Compose](https://img.shields.io/badge/UI-Jetpack%20Compose%20%7C%20Material%203-blue.svg?logo=jetpackcompose&logoColor=white)
-![Theme](https://img.shields.io/badge/Theme-Light%20%7C%20Obsidian%20Dark-amber.svg)
+![Theme](https://img.shields.io/badge/Theme-Glassmorphism%20Light%20%7C%20Dark%20v2.0-emerald.svg)
 ![Backend](https://img.shields.io/badge/Backend-Node.js%2020%20%7C%20TypeScript-informational.svg?logo=nodedotjs&logoColor=white)
 ![Database](https://img.shields.io/badge/Database-PostgreSQL%2016%20%7C%20Room%20v7-blue.svg?logo=postgresql&logoColor=white)
 ![ORM](https://img.shields.io/badge/ORM-Prisma%205-2D3748.svg?logo=prisma&logoColor=white)
@@ -13,22 +13,22 @@ Monorepo institucional de alto rendimiento que integra la **aplicación móvil n
 
 ---
 
-## 1. Novedades y Sistema Visual Rediseñado
+## 1. Novedades y Sistema Visual Glassmorphism (v2.0.0)
 
-### Tema Claro y Modo Oscuro Obsidian Slate
-- **Conmutador de Tema Persistente:** Permite alternar entre **Modo Claro**, **Modo Oscuro** y **Seguir al Sistema**, manteniendo la preferencia del usuario en `SharedPreferences` (`SessionManager`) incluso tras cerrar sesión.
-- **Paleta Obsidian Minimalista (Cero Verde en Modo Oscuro):**
-  - Fondo: Negro Obsidiana Profundo (`#0B0F17`).
-  - Superficies y Tarjetas: Slate Carbón (`#121722` y `#1A2130`).
-  - Acento Primario: Oro / Ámbar Cálido (`#FBBF24`), garantizando contraste superior a 11:1.
-  - Tipografía: Blanco Puro (`#F8FAFC`, ratio > 16:1) y Slate 400 (`#94A3B8`, ratio > 7:1) en estricto cumplimiento con las directrices **WCAG AAA**.
-- **Tema Claro Institucional:** Conserva la identidad universitaria con Verde Selva UNAMAD (`#164E3F`) y Ámbar Clásico (`#D97706`).
+### Tema del Sistema por Defecto y Paleta Dual (Cero Amarillo)
+- **Conmutador de Tema Persistente:** Sigue por defecto el tema del sistema operativo (`ThemeMode.SYSTEM`) alineado con `values/themes.xml` y `values-night/themes.xml`, y permite alternar entre **Sistema**, **Claro** y **Oscuro** manteniendo la preferencia en `SharedPreferences` (`SessionManager`) incluso tras cerrar sesión.
+- **Paleta Oscura Glassmorphism (Cero Tonos Amarillos — WCAG AAA):**
+  - Fondo y Superficies: Azul Nocturno (`#070B14`) y Slate Glass (`#0E1525` / `#151F33`).
+  - Acento Primario: Verde Menta (`#34D399`, texto `#04261E`).
+  - Acentos Complementarios: Azul Cielo (`#60A5FA`) y Lavanda Académico (`#A78BFA`).
+  - Tipografía: Blanco Nocturno (`#F1F5F9`, ratio > 16:1) y Slate 400 (`#94A3B8`) en estricto cumplimiento **WCAG AAA**.
+- **Tema Claro Institucional:** Combina fondos Aurora (`#F3F7F6`) y tarjetas vítreas con Verde UNAMAD (`#0F5C48`), Azul Cerúleo (`#0284C7`) y Lavanda (`#6366F1`).
 
-### Iconografía y Nuevo Isotipo Minimalista
-- **Cero Emojis:** Se erradicaron los emojis de Unicode en toda la interfaz de usuario, reemplazándolos por iconografía vectorial uniforme de **Material 3** (`Icons.Default.*` y `Icons.AutoMirrored.*`).
-- **Nuevo Logo Adaptativo:** Isotipo geométrico monolineal de libro abierto sobre fondo obsidiana mate (`#0E1726`), integrado como drawable WebP e icono adaptativo en todas las densidades de pantalla (`mdpi` a `xxxhdpi`).
-- **Cuadro de Búsqueda Compacto:** Se optimizaron los insets de ventana (`WindowInsets(0.dp)`) eliminando el espaciado redundante superior, con botón dinámico de limpieza de texto.
-- **Cierre de Sesión Seguro:** Centralizado exclusivamente en la sección de **Perfil / Carnet** con modal de confirmación emergente.
+### Identidad Visual, Logo Vectorial Adaptable y UX
+- **Cero Emojis:** Iconografía vectorial uniforme de **Material 3** (`Icons.Default.*` y `Icons.AutoMirrored.*`) en toda la interfaz.
+- **Logo Vectorial Cambiable Claro/Oscuro (`BibliotecaBrandLogo`):** Emblema minimalista de libro abierto + hoja amazónica con variantes vectoriales dedicadas (`logo_biblioteca_light.xml` y `logo_biblioteca_dark.xml`), más nuevo ícono adaptativo y monocromático Android 13+.
+- **Componentes Glass y Dock Flotante:** `GlassComponents.kt` (`AuroraAppBackground`, `GlassCard`, `ImageHeroBanner`), fondos WebP en `drawable-nodpi/` y barras del sistema optimizadas sobre Login/Registro.
+- **Cierre de Sesión Seguro:** Centralizado exclusivamente en la sección de **Mi Perfil / Carnet** con modal de confirmación emergente.
 
 ---
 
@@ -37,8 +37,8 @@ Monorepo institucional de alto rendimiento que integra la **aplicación móvil n
 ```text
 Biblioteca-UNAMAD/
 ├── app/                        # Aplicación Móvil Android (Jetpack Compose + Clean Architecture + Room v7)
-│   ├── build/outputs/apk/      # APK compilado v1.0 para instalación directa en dispositivos
-│   ├── build/reports/          # Reportes HTML de pruebas unitarias (9/9 JUnit 4) y calidad
+│   ├── build/outputs/apk/      # APK compilado v2.0.0 (versionCode = 2) para instalación directa
+│   ├── build/reports/          # Reportes HTML de pruebas unitarias (11/11 JUnit 4) y calidad
 │   ├── src/main/java/com/example/biblioteca/
 │   │   ├── MainActivity.kt     # Actividad principal y observador de tema visual
 │   │   ├── model/              # Modelos de dominio inmutables y Enums
@@ -48,12 +48,12 @@ Biblioteca-UNAMAD/
 │   │   │   ├── remote/         # Retrofit API REST Client y DTOs de sincronización
 │   │   │   └── repository/     # Repositorio centralizado (Single Source of Truth)
 │   │   └── ui/
-│   │       ├── theme/          # Sistema de diseño, tokens M3 y paleta Obsidian
-│   │       ├── navigation/     # Scaffold principal, barra superior y NavigationBar animada
+│   │       ├── theme/          # Sistema de diseño, tokens M3 y paleta Glassmorphism Claro/Oscuro
+│   │       ├── navigation/     # Scaffold principal, barra superior, rememberSaveable y dock flotante
 │   │       ├── viewmodel/      # Gestión reactiva de estados con StateFlow y Corrutinas
 │   │       ├── screens/        # Pantallas: Catálogo, Préstamos, Solicitudes, Dashboard, Perfil, Login, Registro
-│   │       ├── dialogs/        # Modales: Visor PDF/Texto, Recuperar OTP, Seguridad, Admin Accesos, Multas, Reportes
-│   │       └── components/     # CommonComponents y NativePdfViewer (PdfRenderer + caché en disco + zoom)
+│   │       ├── dialogs/        # Modales: Visor PDF Nativo, Recuperar OTP, Seguridad, Admin Accesos, Multas, Reportes
+│   │       └── components/     # GlassComponents, CommonComponents y NativePdfViewer (PdfRenderer + zoom)
 │   └── src/main/res/           # Recursos visuales, WebP optimizados y vectores adaptativos
 ├── backend/                    # Servidor Backend API REST (Node.js + TypeScript + Express + Prisma + PostgreSQL)
 │   ├── src/                    # Controladores, Servicios, Middlewares, Rutas y mailer OTP (SMTP)
@@ -79,7 +79,7 @@ El sistema implementa **Control de Acceso Basado en Roles** con 3 perfiles difer
    - Búsqueda en catálogo con filtros avanzados (categoría, formato, disponibilidad y ordenamiento) sobre los 104 títulos paginados.
    - Solicitud de préstamos de libros físicos (3, 7 o 14 días) con seguimiento en tiempo real.
    - Carnet Digital de Lector con semáforo de solvencia y deuda acumulada.
-   - **Visor PDF Nativo (`NativePdfViewer` con `PdfRenderer`)** con caché local en disco, controles de zoom e integración directa en modal, más Lector de Texto con tipografía Serif (`13sp`, `15sp`, `18sp`), temas (`Papel`, `Sepia`, `Noche`) y descarga directa.
+   - **Visor PDF Nativo (`NativePdfViewer` con `PdfRenderer`)** con apertura directa en modal, caché local en disco, controles de zoom y descarga directa.
    - Selector de apariencia visual Claro / Oscuro con persistencia.
    - **Candado de Solvencia:** Bloqueo preventivo de nuevas solicitudes en caso de multas pendientes o préstamos vencidos.
 
@@ -107,7 +107,7 @@ El sistema ha sido implementado satisfaciendo los requerimientos definidos en la
 | Código | Requisito | Descripción |
 |---|---|---|
 | **RF-01** | **Autenticación, OAuth, OTP y RBAC** | Autoregistro con código de 8 dígitos y correo real único, inicio de sesión (código/correo o Google OAuth 2.0 compatible con HyperOS), recuperación OTP vía SMTP, restablecimiento temporal asistido por Admin, JWT (7 días) y control estricto por rol (`ESTUDIANTE`, `BIBLIOTECARIO`, `ADMIN`). |
-| **RF-02** | **Catálogo y Visor PDF Nativo** | Búsqueda por título, autor, ISBN o categoría, filtros de formato/disponibilidad, sincronización multipágina completa (104 títulos / 103 PDFs verificados), visor nativo `PdfRenderer` con caché local y zoom, lector de texto y descarga directa. |
+| **RF-02** | **Catálogo y Visor PDF Nativo** | Búsqueda por título, autor, ISBN o categoría, filtros de formato/disponibilidad, sincronización multipágina completa (104 títulos / 103 PDFs verificados), apertura directa en visor nativo `PdfRenderer` con caché local, zoom y descarga directa. |
 | **RF-03** | **Solicitudes y Candado de Solvencia** | Emisión de solicitudes de préstamo físico (3, 7 o 14 días), aprobación/rechazo documentado en ventanilla y bloqueo preventivo automático si el alumno registra multas o préstamos vencidos. |
 | **RF-04** | **Préstamos y Devoluciones** | Registro de préstamos directos en mostrador, devolución física con restitución inmediata de inventario disponible y seguimiento de estados (`ACTIVO`, `DEVUELTO`, `VENCIDO`). |
 | **RF-05** | **Cálculo y Gestión de Multas** | Detección y cómputo automático de mora institucional por días de retraso, consulta de solvencia en carnet digital y registro de cobro o condonación documentada en ventanilla. |
@@ -120,8 +120,8 @@ El sistema ha sido implementado satisfaciendo los requerimientos definidos en la
 | **RNF-01** | **Arquitectura Offline-First** | Persistencia local mediante SQLite Room Database v7 sincronizada de forma reactiva con el backend, garantizando consulta de catálogo, carnet y préstamos sin conexión activa. |
 | **RNF-02** | **Rendimiento y Optimización** | Carga asíncrona de portadas en formato WebP con doble caché (memoria y disco vía Coil), renderizado PDF nativo cacheado y consumo backend menor a 150 MB de RAM. |
 | **RNF-03** | **Seguridad y Cifrado** | Conexiones protegidas sobre HTTPS/TLS con certificados SSL, contraseñas cifradas mediante `bcrypt` (factor de costo 10), tokens OTP SHA-256 temporales (15 min), tokens JWT firmados y prevención de SQL Injection mediante Prisma ORM. |
-| **RNF-04** | **Diseño y Accesibilidad (WCAG AAA)** | Interfaz moderna en Jetpack Compose con Tema Claro y Modo Oscuro Obsidian, cumpliendo ratios de contraste superiores a 7:1 en textos secundarios y 11:1 en acentos e interactivos. |
-| **RNF-05** | **Mantenibilidad y Calidad** | Arquitectura limpia desacoplada (MVVM + Repositorios en Android, Capas de Rutas-Controladores-Servicios en backend), tipado estricto con Kotlin y TypeScript, y suite de 9 pruebas unitarias automatizadas (100 % aprobadas). |
+| **RNF-04** | **Diseño y Accesibilidad (WCAG AAA)** | Interfaz Glassmorphism en Jetpack Compose con tema `ThemeMode.SYSTEM` por defecto, modo Claro y Oscuro (sin tonos amarillos), logo vectorial adaptable y ratios > 16:1. |
+| **RNF-05** | **Mantenibilidad y Calidad** | Arquitectura limpia desacoplada (MVVM + Repositorios en Android, Capas de Rutas-Controladores-Servicios en backend), tipado estricto con Kotlin y TypeScript, y suite de 11 pruebas unitarias automatizadas (100 % aprobadas). |
 
 ---
 
