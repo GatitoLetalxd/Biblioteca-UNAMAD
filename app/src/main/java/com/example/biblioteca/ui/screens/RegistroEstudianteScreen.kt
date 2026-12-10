@@ -1,6 +1,7 @@
 package com.example.biblioteca.ui.screens
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -13,6 +14,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -32,8 +34,6 @@ import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -44,6 +44,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -55,7 +56,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
@@ -65,6 +68,11 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.biblioteca.R
+import com.example.biblioteca.ui.components.BibliotecaBrandLogo
+import com.example.biblioteca.ui.components.BrandLogoStyle
+import com.example.biblioteca.ui.components.GlassCard
+import com.example.biblioteca.ui.components.backgroundBlurIfSupported
+import com.example.biblioteca.ui.theme.LocalIsDarkTheme
 import com.example.biblioteca.ui.theme.StatusAvailableBg
 import com.example.biblioteca.ui.theme.StatusAvailableText
 import com.example.biblioteca.ui.viewmodel.BibliotecaViewModel
@@ -94,47 +102,64 @@ fun RegistroEstudianteScreen(
     val state by viewModel.registroUiState.collectAsState()
     var expandedDropdown by remember { mutableStateOf(false) }
     val isGoogleOnboarding = state.googleIdToken != null
+    val isDark = LocalIsDarkTheme.current
+    val glassFieldColors = OutlinedTextFieldDefaults.colors(
+        focusedContainerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.58f),
+        unfocusedContainerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.42f)
+    )
 
     BackHandler(enabled = !state.isLoading) {
         if (isGoogleOnboarding) viewModel.cancelarOnboardingGoogle()
         onNavigateToLogin()
     }
 
-    Box(
-        modifier = modifier
-            .fillMaxSize()
-            .background(
-                androidx.compose.ui.graphics.Brush.verticalGradient(
-                    listOf(
-                        MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.5f),
-                        MaterialTheme.colorScheme.background
+    Box(modifier = modifier.fillMaxSize()) {
+        Image(
+            painter = painterResource(id = R.drawable.bg_login_library),
+            contentDescription = null,
+            contentScale = ContentScale.Crop,
+            modifier = Modifier
+                .fillMaxSize()
+                .backgroundBlurIfSupported(6.dp)
+        )
+
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(
+                    Brush.verticalGradient(
+                        colors = if (isDark) {
+                            listOf(
+                                Color(0xFF050A14).copy(alpha = 0.62f),
+                                Color(0xFF06111C).copy(alpha = 0.78f),
+                                Color(0xFF050912).copy(alpha = 0.90f)
+                            )
+                        } else {
+                            listOf(
+                                Color(0xFF082420).copy(alpha = 0.58f),
+                                Color(0xFF0A1F28).copy(alpha = 0.68f),
+                                Color(0xFF07131B).copy(alpha = 0.82f)
+                            )
+                        }
                     )
                 )
-            )
-    ) {
+        )
+
         Column(
             modifier = Modifier
                 .fillMaxSize()
+                .systemBarsPadding()
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = 24.dp, vertical = 28.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center
         ) {
-            // Escudo oficial de la UNAMAD
-            Surface(
-                shape = CircleShape,
-                color = MaterialTheme.colorScheme.surface,
-                shadowElevation = 6.dp,
-                modifier = Modifier.size(80.dp)
-            ) {
-                Box(contentAlignment = Alignment.Center) {
-                    Image(
-                        painter = painterResource(id = R.drawable.logo_biblioteca),
-                        contentDescription = "Logo Oficial UNAMAD",
-                        modifier = Modifier.size(60.dp).padding(4.dp)
-                    )
-                }
-            }
+            // Escudo oficial de la UNAMAD en medallón Glass
+            BibliotecaBrandLogo(
+                size = 84.dp,
+                style = BrandLogoStyle.Hero,
+                contentDescription = "Logo Oficial UNAMAD"
+            )
 
             Spacer(modifier = Modifier.height(12.dp))
 
@@ -143,25 +168,22 @@ fun RegistroEstudianteScreen(
                 fontWeight = FontWeight.Black,
                 fontSize = 18.sp,
                 letterSpacing = 1.sp,
-                color = MaterialTheme.colorScheme.onBackground
+                color = Color.White
             )
 
             Text(
                 text = "Universidad Nacional Amazónica de Madre de Dios",
                 fontSize = 12.sp,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                color = Color(0xFFD1E5E0),
                 textAlign = TextAlign.Center
             )
 
             Spacer(modifier = Modifier.height(18.dp))
 
-            // Tarjeta con el formulario
-            Card(
-                shape = RoundedCornerShape(20.dp),
-                colors = CardDefaults.cardColors(
-                    containerColor = MaterialTheme.colorScheme.surface
-                ),
-                elevation = CardDefaults.cardElevation(defaultElevation = 3.dp),
+            // Tarjeta Glassmorphism con el formulario
+            GlassCard(
+                overImage = true,
+                shape = RoundedCornerShape(26.dp),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Column(
@@ -250,7 +272,8 @@ fun RegistroEstudianteScreen(
                         },
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                         singleLine = true,
-                        shape = RoundedCornerShape(12.dp),
+                        shape = RoundedCornerShape(14.dp),
+                        colors = glassFieldColors,
                         modifier = Modifier.fillMaxWidth()
                     )
 
@@ -268,7 +291,8 @@ fun RegistroEstudianteScreen(
                         },
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
                         singleLine = true,
-                        shape = RoundedCornerShape(12.dp),
+                        shape = RoundedCornerShape(14.dp),
+                        colors = glassFieldColors,
                         modifier = Modifier.fillMaxWidth()
                     )
 
@@ -293,7 +317,8 @@ fun RegistroEstudianteScreen(
                             },
                             visualTransformation = if (state.passwordVisible) VisualTransformation.None else PasswordVisualTransformation(),
                             singleLine = true,
-                            shape = RoundedCornerShape(12.dp),
+                            shape = RoundedCornerShape(14.dp),
+                            colors = glassFieldColors,
                             modifier = Modifier.fillMaxWidth()
                         )
                     }
@@ -314,7 +339,8 @@ fun RegistroEstudianteScreen(
                                 Icon(imageVector = Icons.Default.Person, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
                             },
                             singleLine = true,
-                            shape = RoundedCornerShape(12.dp),
+                            shape = RoundedCornerShape(14.dp),
+                            colors = glassFieldColors,
                             modifier = Modifier.weight(1f)
                         )
 
@@ -324,7 +350,8 @@ fun RegistroEstudianteScreen(
                             label = { Text("Primer Apellido") },
                             placeholder = { Text("Ej: Quispe") },
                             singleLine = true,
-                            shape = RoundedCornerShape(12.dp),
+                            shape = RoundedCornerShape(14.dp),
+                            colors = glassFieldColors,
                             modifier = Modifier.weight(1f)
                         )
                     }
@@ -348,7 +375,8 @@ fun RegistroEstudianteScreen(
                             trailingIcon = {
                                 ExposedDropdownMenuDefaults.TrailingIcon(expanded = expandedDropdown)
                             },
-                            shape = RoundedCornerShape(12.dp),
+                            shape = RoundedCornerShape(14.dp),
+                            colors = glassFieldColors,
                             modifier = Modifier
                                 .menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable)
                                 .fillMaxWidth()
@@ -383,7 +411,8 @@ fun RegistroEstudianteScreen(
                         },
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
                         singleLine = true,
-                        shape = RoundedCornerShape(12.dp),
+                        shape = RoundedCornerShape(14.dp),
+                        colors = glassFieldColors,
                         modifier = Modifier.fillMaxWidth()
                     )
 

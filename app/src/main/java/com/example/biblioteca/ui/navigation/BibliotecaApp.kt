@@ -6,25 +6,29 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.MenuBook
 import androidx.compose.material.icons.filled.AdminPanelSettings
-import androidx.compose.material.icons.filled.BrightnessAuto
-import androidx.compose.material.icons.filled.DarkMode
 import androidx.compose.material.icons.filled.Dashboard
-import androidx.compose.material.icons.filled.LightMode
 import androidx.compose.material.icons.filled.PendingActions
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.School
@@ -33,12 +37,10 @@ import androidx.compose.material.icons.filled.Sync
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
-import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
@@ -53,19 +55,26 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.Saver
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.biblioteca.R
-import com.example.biblioteca.ui.theme.ThemeMode
+import com.example.biblioteca.ui.components.AuroraAppBackground
+import com.example.biblioteca.ui.components.BibliotecaBrandLogo
+import com.example.biblioteca.ui.components.BrandLogoStyle
 import com.example.biblioteca.ui.components.ConnectivityStatusBanner
 import com.example.biblioteca.ui.dialogs.CambiarPasswordDialog
 import com.example.biblioteca.ui.dialogs.DigitalViewerDialog
@@ -81,11 +90,10 @@ import com.example.biblioteca.ui.screens.CatalogoScreen
 import com.example.biblioteca.ui.screens.DashboardScreen
 import com.example.biblioteca.ui.screens.GestionSolicitudesScreen
 import com.example.biblioteca.ui.screens.LoginScreen
-import com.example.biblioteca.ui.screens.PanelInventarioDatabaseScreen
 import com.example.biblioteca.ui.screens.PerfilEstudianteScreen
 import com.example.biblioteca.ui.screens.PrestamosScreen
 import com.example.biblioteca.ui.screens.RegistroEstudianteScreen
-import com.example.biblioteca.ui.theme.AmberAccent
+import com.example.biblioteca.ui.theme.LocalIsDarkTheme
 
 import com.example.biblioteca.ui.viewmodel.BibliotecaViewModel
 
@@ -116,7 +124,6 @@ fun BibliotecaApp(
     val todosLosLibros by viewModel.todosLosLibros.collectAsState()
     val isOnline by viewModel.isOnline.collectAsState()
     val isSincronizando by viewModel.isSincronizando.collectAsState()
-    val currentThemeMode by viewModel.themeMode.collectAsState()
     val haptic = LocalHapticFeedback.current
 
     // Estados de Solicitudes (Fase 2)
@@ -129,9 +136,6 @@ fun BibliotecaApp(
 
     // Estados de Reportes (Fase 4)
     val isReportesDialogOpen by viewModel.isReportesDialogOpen.collectAsState()
-
-    // Panel Administrativo de Base de Datos e Inventario
-    val isPanelInventarioOpen by viewModel.isPanelInventarioOpen.collectAsState()
 
     // Recuperación de contraseña, onboarding Google y administración de usuarios
     val recuperarPasswordState by viewModel.recuperarPasswordUiState.collectAsState()
@@ -150,7 +154,7 @@ fun BibliotecaApp(
         }
     }
 
-    var showRegistroScreen by remember { mutableStateOf(false) }
+    var showRegistroScreen by rememberSaveable { mutableStateOf(false) }
 
     LaunchedEffect(usuarioActual) {
         if (usuarioActual != null) {
@@ -211,182 +215,232 @@ fun BibliotecaApp(
         }
     }
 
-    var currentDestination by remember(esBibliotecario) {
+    var currentDestination by rememberSaveable(
+        esBibliotecario,
+        stateSaver = Saver(
+            save = { it.name },
+            restore = { runCatching { AppDestination.valueOf(it) }.getOrDefault(AppDestination.CATALOGO) }
+        )
+    ) {
         mutableStateOf(AppDestination.CATALOGO)
     }
 
-    Scaffold(
-        topBar = {
-            TopAppBar(
-                title = {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Surface(
-                            shape = CircleShape,
-                            color = MaterialTheme.colorScheme.primaryContainer,
-                            modifier = Modifier.size(36.dp)
-                        ) {
-                            Box(contentAlignment = Alignment.Center) {
-                                Image(
-                                    painter = painterResource(id = R.drawable.logo_biblioteca),
-                                    contentDescription = "Logo UNAMAD",
-                                    modifier = Modifier.size(24.dp)
-                                )
-                            }
-                        }
-                        Spacer(modifier = Modifier.width(10.dp))
-                        Column {
-                            Text(
-                                text = when (currentDestination) {
-                                    AppDestination.CATALOGO -> "Catálogo Bibliográfico"
-                                    AppDestination.SOLICITUDES -> "Gestión de Solicitudes"
-                                    AppDestination.PRESTAMOS -> if (esBibliotecario) "Gestión de Préstamos" else "Mis Préstamos"
-                                    AppDestination.DASHBOARD -> "Panel Institucional UNAMAD"
-                                    AppDestination.PERFIL -> if (esBibliotecario) "Mi Perfil Institucional" else "Mi Carnet de Lector"
-                                },
-                                fontWeight = FontWeight.Bold,
-                                fontSize = 16.sp,
-                                color = MaterialTheme.colorScheme.onSurface
-                            )
-                            Text(
-                                text = if (esBibliotecario) "Portal de Administración" else "Portal del Estudiante",
-                                fontSize = 11.sp,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-                    }
-                },
-                actions = {
-                    // Botón para Alternar Tema Claro / Oscuro
-                    IconButton(onClick = { viewModel.alternarThemeMode() }) {
-                        Icon(
-                            imageVector = when (currentThemeMode) {
-                                ThemeMode.LIGHT -> Icons.Default.LightMode
-                                ThemeMode.DARK -> Icons.Default.DarkMode
-                                ThemeMode.SYSTEM -> Icons.Default.BrightnessAuto
-                            },
-                            contentDescription = "Alternar Tema Claro / Oscuro",
-                            tint = MaterialTheme.colorScheme.primary
-                        )
-                    }
+    val isDark = LocalIsDarkTheme.current
 
-                    // Chip con Nombre y Rol del Usuario
-                    Surface(
-                        color = MaterialTheme.colorScheme.surfaceVariant,
-                        shape = RoundedCornerShape(50),
-                        modifier = Modifier
-                            .padding(end = 4.dp)
-                            .clickable {
-                                currentDestination = AppDestination.PERFIL
-                            }
-                    ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
-                        ) {
-                            Surface(
-                                shape = CircleShape,
-                                color = if (esBibliotecario) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.primary,
-                                modifier = Modifier.size(20.dp)
-                            ) {
-                                Box(contentAlignment = Alignment.Center) {
-                                    Icon(
-                                        imageVector = if (esBibliotecario) Icons.Default.AdminPanelSettings else Icons.Default.School,
-                                        contentDescription = null,
-                                        tint = if (esBibliotecario) MaterialTheme.colorScheme.onSecondary else MaterialTheme.colorScheme.onPrimary,
-                                        modifier = Modifier.size(13.dp)
+    AuroraAppBackground(modifier = modifier) {
+        Scaffold(
+            containerColor = Color.Transparent,
+            contentColor = MaterialTheme.colorScheme.onBackground,
+            topBar = {
+                Column {
+                    TopAppBar(
+                        title = {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                BibliotecaBrandLogo(
+                                    size = 38.dp,
+                                    style = BrandLogoStyle.Compact,
+                                    contentDescription = "Logo UNAMAD"
+                                )
+                                Spacer(modifier = Modifier.width(10.dp))
+                                Column {
+                                    Text(
+                                        text = when (currentDestination) {
+                                            AppDestination.CATALOGO -> "Catálogo Bibliográfico"
+                                            AppDestination.SOLICITUDES -> "Gestión de Solicitudes"
+                                            AppDestination.PRESTAMOS -> if (esBibliotecario) "Gestión de Préstamos" else "Mis Préstamos"
+                                            AppDestination.DASHBOARD -> "Panel Institucional UNAMAD"
+                                            AppDestination.PERFIL -> if (esBibliotecario) "Mi Perfil Institucional" else "Mi Carnet de Lector"
+                                        },
+                                        fontWeight = FontWeight.Bold,
+                                        fontSize = 16.sp,
+                                        color = MaterialTheme.colorScheme.onSurface
+                                    )
+                                    Text(
+                                        text = if (esBibliotecario) "Portal de Administración" else "Portal del Estudiante",
+                                        fontSize = 11.sp,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
                                 }
                             }
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Text(
-                                text = usuario.nombre.split(" ").firstOrNull() ?: usuario.nombre,
-                                color = MaterialTheme.colorScheme.onSurface,
-                                fontSize = 12.sp,
-                                fontWeight = FontWeight.Bold
-                            )
-                        }
-                    }
-
-                    // Botón para sincronizar catálogo con el servidor VPS
-                    IconButton(onClick = { viewModel.sincronizarConServidor() }) {
-                        Icon(
-                            imageVector = Icons.Default.Sync,
-                            contentDescription = "Sincronizar con Servidor",
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-
-                },
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.surface,
-                    titleContentColor = MaterialTheme.colorScheme.onSurface
-                )
-            )
-        },
-        bottomBar = {
-            NavigationBar(
-                containerColor = MaterialTheme.colorScheme.surface,
-                tonalElevation = 8.dp
-            ) {
-                destinations.forEach { destination ->
-                    val isSelected = currentDestination == destination
-                    NavigationBarItem(
-                        selected = isSelected,
-                        onClick = {
-                            if (!isSelected) {
-                                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                                currentDestination = destination
-                            }
                         },
-                        icon = {
-                            if (destination == AppDestination.SOLICITUDES && totalPendientes > 0) {
-                                BadgedBox(
-                                    badge = {
-                                        Badge(
-                                            containerColor = AmberAccent,
-                                            contentColor = Color.Black
-                                        ) {
-                                            Text(
-                                                text = "$totalPendientes",
-                                                fontWeight = FontWeight.Bold,
-                                                fontSize = 10.sp
+                        actions = {
+                            // Chip con Nombre y Rol del Usuario
+                            Surface(
+                                color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.72f),
+                                shape = RoundedCornerShape(50),
+                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.35f)),
+                                modifier = Modifier
+                                    .padding(end = 4.dp)
+                                    .clickable {
+                                        currentDestination = AppDestination.PERFIL
+                                    }
+                            ) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                                ) {
+                                    Surface(
+                                        shape = CircleShape,
+                                        color = if (esBibliotecario) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.primary,
+                                        modifier = Modifier.size(20.dp)
+                                    ) {
+                                        Box(contentAlignment = Alignment.Center) {
+                                            Icon(
+                                                imageVector = if (esBibliotecario) Icons.Default.AdminPanelSettings else Icons.Default.School,
+                                                contentDescription = null,
+                                                tint = if (esBibliotecario) MaterialTheme.colorScheme.onSecondary else MaterialTheme.colorScheme.onPrimary,
+                                                modifier = Modifier.size(13.dp)
                                             )
                                         }
                                     }
-                                ) {
-                                    Icon(
-                                        imageVector = destination.icon,
-                                        contentDescription = destination.title
+                                    Spacer(modifier = Modifier.width(6.dp))
+                                    Text(
+                                        text = usuario.nombre.split(" ").firstOrNull() ?: usuario.nombre,
+                                        color = MaterialTheme.colorScheme.onSurface,
+                                        fontSize = 12.sp,
+                                        fontWeight = FontWeight.Bold
                                     )
                                 }
-                            } else {
+                            }
+
+                            // Botón para sincronizar catálogo con el servidor VPS
+                            IconButton(onClick = { viewModel.sincronizarConServidor() }) {
                                 Icon(
-                                    imageVector = destination.icon,
-                                    contentDescription = destination.title
+                                    imageVector = Icons.Default.Sync,
+                                    contentDescription = "Sincronizar con Servidor",
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                             }
                         },
-                        label = {
-                            Text(
-                                text = destination.title,
-                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
-                                fontSize = 11.sp
-                            )
-                        },
-                        colors = NavigationBarItemDefaults.colors(
-                            selectedIconColor = MaterialTheme.colorScheme.primary,
-                            selectedTextColor = MaterialTheme.colorScheme.primary,
-                            indicatorColor = MaterialTheme.colorScheme.primaryContainer,
-                            unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                            unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant
+                        colors = TopAppBarDefaults.topAppBarColors(
+                            containerColor = MaterialTheme.colorScheme.surface.copy(alpha = if (isDark) 0.76f else 0.86f),
+                            titleContentColor = MaterialTheme.colorScheme.onSurface
                         )
                     )
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.25f))
                 }
-            }
-        },
-        snackbarHost = { SnackbarHost(snackbarHostState) },
-        modifier = modifier.fillMaxSize()
-    ) { innerPadding ->
+            },
+            bottomBar = {
+                val dockBg = if (isDark) {
+                    listOf(
+                        Color(0xFF162238).copy(alpha = 0.86f),
+                        Color(0xFF0E1729).copy(alpha = 0.92f)
+                    )
+                } else {
+                    listOf(
+                        Color.White.copy(alpha = 0.92f),
+                        Color(0xFFF3F8F6).copy(alpha = 0.88f)
+                    )
+                }
+                val dockBorder = if (isDark) {
+                    listOf(
+                        Color.White.copy(alpha = 0.18f),
+                        Color(0xFF60A5FA).copy(alpha = 0.12f)
+                    )
+                } else {
+                    listOf(
+                        Color.White.copy(alpha = 0.95f),
+                        MaterialTheme.colorScheme.outline.copy(alpha = 0.35f)
+                    )
+                }
+
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .navigationBarsPadding()
+                        .padding(horizontal = 12.dp, vertical = 8.dp)
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(24.dp))
+                            .background(Brush.linearGradient(colors = dockBg))
+                            .border(BorderStroke(1.dp, Brush.linearGradient(colors = dockBorder)), RoundedCornerShape(24.dp))
+                            .padding(horizontal = 6.dp, vertical = 6.dp),
+                        horizontalArrangement = Arrangement.SpaceEvenly,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        destinations.forEach { destination ->
+                            val isSelected = currentDestination == destination
+                            val itemColor = if (isSelected) {
+                                MaterialTheme.colorScheme.primary
+                            } else {
+                                MaterialTheme.colorScheme.onSurfaceVariant
+                            }
+
+                            Box(
+                                contentAlignment = Alignment.Center,
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .clip(RoundedCornerShape(18.dp))
+                                    .then(
+                                        if (isSelected) {
+                                            Modifier.background(MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.85f))
+                                        } else {
+                                            Modifier
+                                        }
+                                    )
+                                    .clickable {
+                                        if (!isSelected) {
+                                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                            currentDestination = destination
+                                        }
+                                    }
+                                    .padding(vertical = 8.dp, horizontal = 2.dp)
+                            ) {
+                                Column(
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    verticalArrangement = Arrangement.Center
+                                ) {
+                                    if (destination == AppDestination.SOLICITUDES && totalPendientes > 0) {
+                                        BadgedBox(
+                                            badge = {
+                                                Badge(
+                                                    containerColor = MaterialTheme.colorScheme.secondary,
+                                                    contentColor = MaterialTheme.colorScheme.onSecondary
+                                                ) {
+                                                    Text(
+                                                        text = "$totalPendientes",
+                                                        fontWeight = FontWeight.Bold,
+                                                        fontSize = 10.sp
+                                                    )
+                                                }
+                                            }
+                                        ) {
+                                            Icon(
+                                                imageVector = destination.icon,
+                                                contentDescription = destination.title,
+                                                tint = itemColor,
+                                                modifier = Modifier.size(21.dp)
+                                            )
+                                        }
+                                    } else {
+                                        Icon(
+                                            imageVector = destination.icon,
+                                            contentDescription = destination.title,
+                                            tint = itemColor,
+                                            modifier = Modifier.size(21.dp)
+                                        )
+                                    }
+                                    Spacer(modifier = Modifier.height(3.dp))
+                                    Text(
+                                        text = destination.title,
+                                        color = itemColor,
+                                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                                        fontSize = if (destinations.size > 3) 10.sp else 11.sp,
+                                        maxLines = 1,
+                                        softWrap = false,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            },
+            snackbarHost = { SnackbarHost(snackbarHostState) },
+            modifier = Modifier.fillMaxSize()
+        ) { innerPadding ->
         Column(
             modifier = Modifier
                 .fillMaxSize()
@@ -425,11 +479,7 @@ fun BibliotecaApp(
                         PrestamosScreen(viewModel = viewModel)
                     }
                     AppDestination.DASHBOARD -> {
-                        DashboardScreen(
-                            viewModel = viewModel,
-                            onNavigateToCatalogo = { currentDestination = AppDestination.CATALOGO },
-                            onNavigateToPrestamos = { currentDestination = AppDestination.PRESTAMOS }
-                        )
+                        DashboardScreen(viewModel = viewModel)
                     }
                     AppDestination.PERFIL -> {
                         PerfilEstudianteScreen(
@@ -518,14 +568,6 @@ fun BibliotecaApp(
             )
         }
 
-        // Panel Administrativo de Base de Datos e Inventario de Circulación (solo bibliotecarios)
-        if (isPanelInventarioOpen && esBibliotecario) {
-            PanelInventarioDatabaseScreen(
-                viewModel = viewModel,
-                onClose = { viewModel.cerrarPanelInventario() }
-            )
-        }
-
         // Panel Exclusivo Admin: Restablecimiento de claves y corrección de correos
         if (adminUsuariosState.isOpen && usuario.esAdmin) {
             GestionUsuariosAdminDialog(
@@ -545,6 +587,7 @@ fun BibliotecaApp(
                     viewModel.cambiarPasswordActual(passwordActual, nuevaPassword, onSuccess, onError)
                 }
             )
+        }
         }
     }
 }

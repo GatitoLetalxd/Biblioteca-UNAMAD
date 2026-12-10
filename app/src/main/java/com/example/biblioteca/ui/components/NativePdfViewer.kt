@@ -277,7 +277,7 @@ fun NativePdfViewer(
                         Icon(
                             imageVector = Icons.Default.Warning,
                             contentDescription = null,
-                            tint = Color(0xFFF59E0B),
+                            tint = MaterialTheme.colorScheme.error,
                             modifier = Modifier.size(40.dp)
                         )
                         Text(
@@ -383,7 +383,7 @@ fun NativePdfViewer(
 
                             Text(
                                 text = "${(zoomScale * 100).toInt()}%",
-                                color = Color(0xFFF59E0B),
+                                color = Color(0xFF38BDF8),
                                 fontSize = 12.sp,
                                 fontWeight = FontWeight.Bold,
                                 modifier = Modifier.padding(horizontal = 4.dp)

@@ -9,6 +9,7 @@ import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.platform.LocalContext
 
 enum class ThemeMode {
@@ -16,6 +17,8 @@ enum class ThemeMode {
     LIGHT,
     DARK
 }
+
+val LocalIsDarkTheme = staticCompositionLocalOf { false }
 
 private val DarkColorScheme = darkColorScheme(
     primary = DarkPrimary,
@@ -26,6 +29,10 @@ private val DarkColorScheme = darkColorScheme(
     onSecondary = DarkOnSecondary,
     secondaryContainer = DarkSecondaryContainer,
     onSecondaryContainer = DarkOnSecondaryContainer,
+    tertiary = DarkTertiary,
+    onTertiary = DarkOnTertiary,
+    tertiaryContainer = DarkTertiaryContainer,
+    onTertiaryContainer = DarkOnTertiaryContainer,
     background = BackgroundDark,
     surface = SurfaceDark,
     surfaceVariant = CardBackgroundDark,
@@ -45,10 +52,14 @@ private val LightColorScheme = lightColorScheme(
     onPrimary = SurfaceWarm,
     primaryContainer = UnamadGreenContainerLight,
     onPrimaryContainer = UnamadGreenOnContainerLight,
-    secondary = AmberAccentDark,
-    onSecondary = SurfaceWarm,
-    secondaryContainer = AmberContainerLight,
-    onSecondaryContainer = AmberOnContainerLight,
+    secondary = LightSecondary,
+    onSecondary = LightOnSecondary,
+    secondaryContainer = LightSecondaryContainer,
+    onSecondaryContainer = LightOnSecondaryContainer,
+    tertiary = LightTertiary,
+    onTertiary = LightOnTertiary,
+    tertiaryContainer = LightTertiaryContainer,
+    onTertiaryContainer = LightOnTertiaryContainer,
     background = ParchmentLight,
     surface = SurfaceWarm,
     surfaceVariant = CardBackgroundLight,
@@ -66,7 +77,7 @@ private val LightColorScheme = lightColorScheme(
 @Composable
 fun BibliotecaTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),
-    dynamicColor: Boolean = false, // Mantener identidad visual estilizada
+    dynamicColor: Boolean = false,
     content: @Composable () -> Unit
 ) {
     val colorScheme = when {
@@ -80,7 +91,10 @@ fun BibliotecaTheme(
 
     val statusColors = if (darkTheme) DarkStatusColors else LightStatusColors
 
-    CompositionLocalProvider(LocalAdaptiveStatusColors provides statusColors) {
+    CompositionLocalProvider(
+        LocalAdaptiveStatusColors provides statusColors,
+        LocalIsDarkTheme provides darkTheme
+    ) {
         MaterialTheme(
             colorScheme = colorScheme,
             typography = Typography,

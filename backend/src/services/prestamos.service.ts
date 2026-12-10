@@ -1,5 +1,5 @@
 import { prisma } from '../config/prisma';
-import { EstadoPrestamo, FormatoLibro, EstadoMulta } from '@prisma/client';
+import { EstadoPrestamo, FormatoLibro, EstadoMulta, RolUsuario } from '@prisma/client';
 import { AppError } from '../middlewares/error.middleware';
 import { env } from '../config/env';
 import { z } from 'zod';
@@ -7,8 +7,8 @@ import { z } from 'zod';
 export const crearPrestamoDirectoSchema = z.object({
   libroId: z.number().int().positive('El ID del libro es obligatorio'),
   codigoLector: z.string().min(3, 'El código del lector es obligatorio'),
-  nombreLector: z.string().min(2, 'El nombre del lector es obligatorio'),
-  carreraOArea: z.string().min(2, 'La carrera o área es obligatoria'),
+  nombreLector: z.string().trim().min(2, 'El nombre del lector es obligatorio').optional(),
+  carreraOArea: z.string().trim().min(2, 'La carrera o área es obligatoria').optional(),
   telefonoLector: z.string().optional(),
   diasPrestamo: z.number().int().refine((val) => [3, 7, 14].includes(val), {
     message: 'El plazo de préstamo institucional debe ser de 3, 7 o 14 días'
@@ -120,7 +120,11 @@ export class PrestamosService {
       throw new AppError('Libro no encontrado', 404);
     }
 
-    if (libro.formato !== FormatoLibro.DIGITAL && libro.ejemplaresDisponibles <= 0) {
+    if (libro.formato === FormatoLibro.DIGITAL) {
+      throw new AppError('Este libro es 100% digital y no requiere préstamo físico. Puede leerse directamente en PDF.', 400);
+    }
+
+    if (libro.ejemplaresDisponibles <= 0) {
       throw new AppError('No hay ejemplares físicos disponibles en estante', 400);
     }
 
@@ -134,6 +138,14 @@ export class PrestamosService {
         `Lector no registrado: No existe ningún usuario con el código '${validated.codigoLector.trim()}'. El estudiante debe registrarse primero.`,
         404
       );
+    }
+
+    if (!usuario.activo) {
+      throw new AppError('La cuenta del lector se encuentra inhabilitada.', 403);
+    }
+
+    if (usuario.rol !== RolUsuario.ESTUDIANTE) {
+      throw new AppError('Los préstamos físicos solo pueden registrarse a cuentas con rol ESTUDIANTE.', 400);
     }
 
     const now = new Date();
@@ -174,26 +186,38 @@ export class PrestamosService {
       );
     }
 
+    const prestamoMismoLibro = await prisma.prestamo.count({
+      where: {
+        usuarioId: usuario.id,
+        libroId: libro.id,
+        estado: { in: [EstadoPrestamo.ACTIVO, EstadoPrestamo.VENCIDO] }
+      }
+    });
+    if (prestamoMismoLibro > 0) {
+      throw new AppError('Este estudiante ya tiene un ejemplar de este libro en préstamo activo.', 409);
+    }
+
     const dayMillis = 24 * 60 * 60 * 1000;
     const fechaEstimada = new Date(now.getTime() + validated.diasPrestamo * dayMillis);
 
     return prisma.$transaction(async (tx) => {
-      // Decrementar stock
-      if (libro.formato !== FormatoLibro.DIGITAL) {
-        await tx.libro.update({
-          where: { id: libro.id },
-          data: { ejemplaresDisponibles: { decrement: 1 } }
-        });
+      // Decrementar stock atómicamente evitando sobreventa
+      const stockResult = await tx.libro.updateMany({
+        where: { id: libro.id, ejemplaresDisponibles: { gt: 0 } },
+        data: { ejemplaresDisponibles: { decrement: 1 } }
+      });
+      if (stockResult.count === 0) {
+        throw new AppError('No hay ejemplares físicos disponibles en estante', 400);
       }
 
       return tx.prestamo.create({
         data: {
           usuarioId: usuario.id,
           libroId: libro.id,
-          nombreLector: validated.nombreLector.trim(),
+          nombreLector: validated.nombreLector?.trim() || `${usuario.nombre} ${usuario.apellido}`.trim(),
           codigoLector: validated.codigoLector.trim(),
-          carreraOArea: validated.carreraOArea.trim(),
-          telefonoLector: validated.telefonoLector?.trim() || 'Sin teléfono',
+          carreraOArea: validated.carreraOArea?.trim() || usuario.carrera || 'Pregrado UNAMAD',
+          telefonoLector: validated.telefonoLector?.trim() || usuario.telefono || 'Sin teléfono',
           fechaPrestamo: now,
           fechaDevolucionEstimada: fechaEstimada,
           estado: EstadoPrestamo.ACTIVO,

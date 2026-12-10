@@ -12,7 +12,6 @@ import com.example.biblioteca.model.EstadoPrestamo
 import com.example.biblioteca.model.EstadoSolicitud
 import com.example.biblioteca.model.FormatoLibro
 import com.example.biblioteca.model.Libro
-import com.example.biblioteca.model.LibroConCirculacion
 import com.example.biblioteca.model.Multa
 import com.example.biblioteca.model.Prestamo
 import com.example.biblioteca.model.ReporteInstitucional
@@ -113,7 +112,6 @@ data class SolicitudesUiState(
 )
 
 data class MultasUiState(
-    val pestanaSeleccionada: Int = 0, // 0: Pendientes de pago, 1: Historial (Pagadas / Condonadas)
     val multasPendientes: List<Multa> = emptyList(),
     val historialMultas: List<Multa> = emptyList(),
     val totalMontoPendiente: Double = 0.0
@@ -151,15 +149,6 @@ class BibliotecaViewModel(
     fun cambiarThemeMode(mode: ThemeMode) {
         _themeMode.value = mode
         repository.guardarThemeMode(mode)
-    }
-
-    fun alternarThemeMode() {
-        val nextMode = when (_themeMode.value) {
-            ThemeMode.LIGHT -> ThemeMode.DARK
-            ThemeMode.DARK -> ThemeMode.LIGHT
-            ThemeMode.SYSTEM -> ThemeMode.DARK
-        }
-        cambiarThemeMode(nextMode)
     }
 
     init {
@@ -377,6 +366,9 @@ class BibliotecaViewModel(
 
     fun cerrarSesion() {
         repository.cerrarSesion()
+        viewModelScope.launch(Dispatchers.IO) {
+            repository.limpiarDatosOperativosLocales()
+        }
         _usuarioActual.value = null
         _loginUiState.value = LoginUiState()
         _registroUiState.value = RegistroUiState()
@@ -391,12 +383,10 @@ class BibliotecaViewModel(
         _pestanaSolicitudes.value = 0
         _libroParaSolicitar.value = null
         _solicitudParaRechazar.value = null
-        _pestanaMultas.value = 0
         _isGestionMultasDialogOpen.value = false
         _prestamosQuery.value = ""
         _pestanaPrestamos.value = 0
         _isReportesDialogOpen.value = false
-        _isPanelInventarioOpen.value = false
         _isLibroDialogOpen.value = false
         _libroAEditar.value = null
         _isPrestamoDialogOpen.value = false
@@ -656,6 +646,82 @@ class BibliotecaViewModel(
                     _adminUsuariosUiState.update {
                         it.copy(isLoading = false, error = error.message ?: "No se pudo restablecer la clave")
                     }
+                }
+            )
+        }
+    }
+
+    fun crearPersonalAdmin(
+        codigo: String,
+        password: String,
+        nombre: String,
+        apellido: String,
+        carreraOArea: String,
+        telefono: String,
+        email: String,
+        rol: RolUsuario,
+        onSuccess: () -> Unit,
+        onError: (String) -> Unit
+    ) {
+        val cleanCodigo = codigo.trim()
+        val cleanPassword = password.trim()
+        val cleanNombre = nombre.trim()
+        val cleanApellido = apellido.trim()
+        val cleanArea = carreraOArea.trim()
+        val cleanEmail = email.trim()
+
+        if (cleanCodigo.length < 3) {
+            onError("El código de personal debe tener al menos 3 caracteres")
+            return
+        }
+        if (cleanNombre.length < 2) {
+            onError("Ingresa el primer nombre (mínimo 2 caracteres)")
+            return
+        }
+        if (cleanApellido.length < 2) {
+            onError("Ingresa el primer apellido (mínimo 2 caracteres)")
+            return
+        }
+        if (cleanArea.length < 2) {
+            onError("Ingresa el área o cargo institucional")
+            return
+        }
+        if (cleanEmail.isBlank() || !Patterns.EMAIL_ADDRESS.matcher(cleanEmail).matches()) {
+            onError("Ingresa un correo electrónico válido")
+            return
+        }
+        if (cleanPassword.length < 6) {
+            onError("La contraseña inicial debe tener al menos 6 caracteres")
+            return
+        }
+        if (rol != RolUsuario.BIBLIOTECARIO && rol != RolUsuario.ADMIN) {
+            onError("El rol debe ser BIBLIOTECARIO o ADMIN")
+            return
+        }
+
+        viewModelScope.launch {
+            val result = repository.crearPersonalPorAdmin(
+                codigo = cleanCodigo,
+                password = cleanPassword,
+                nombre = cleanNombre,
+                apellido = cleanApellido,
+                carreraOArea = cleanArea,
+                telefono = telefono.trim(),
+                email = cleanEmail,
+                rol = rol
+            )
+            result.fold(
+                onSuccess = { creado ->
+                    _adminUsuariosUiState.update { state ->
+                        val actualizados = (state.usuarios.filterNot { it.id == creado.id } + creado)
+                            .sortedBy { it.nombre.lowercase() }
+                        state.copy(usuarios = actualizados, error = null)
+                    }
+                    _mensajeNotificacion.value = "Cuenta ${creado.rol.name} (${creado.codigo}) creada correctamente."
+                    onSuccess()
+                },
+                onFailure = { error ->
+                    onError(error.message ?: "No se pudo crear la cuenta de personal")
                 }
             )
         }
@@ -962,9 +1028,6 @@ class BibliotecaViewModel(
     // -------------------------------------------------------------------------
     // SISTEMA DE MULTAS Y PENALIZACIONES (FASE 3)
     // -------------------------------------------------------------------------
-    private val _pestanaMultas = MutableStateFlow(0)
-    val pestanaMultas: StateFlow<Int> = _pestanaMultas.asStateFlow()
-
     private val _isGestionMultasDialogOpen = MutableStateFlow(false)
     val isGestionMultasDialogOpen: StateFlow<Boolean> = _isGestionMultasDialogOpen.asStateFlow()
 
@@ -988,13 +1051,11 @@ class BibliotecaViewModel(
 
     val multasUiState: StateFlow<MultasUiState> = combine(
         repository.todasLasMultas,
-        _pestanaMultas,
         repository.totalMontoMultasPendientes
-    ) { todas, pestana, monto ->
+    ) { todas, monto ->
         val pendientes = todas.filter { it.estado == EstadoMulta.PENDIENTE }
         val historial = todas.filter { it.estado != EstadoMulta.PENDIENTE }
         MultasUiState(
-            pestanaSeleccionada = pestana,
             multasPendientes = pendientes,
             historialMultas = historial,
             totalMontoPendiente = monto
@@ -1025,10 +1086,6 @@ class BibliotecaViewModel(
         started = SharingStarted.WhileSubscribed(5000),
         initialValue = emptyList()
     )
-
-    fun onMultasPestanaChange(index: Int) {
-        _pestanaMultas.value = index
-    }
 
     fun abrirGestionMultasDialog() {
         _isGestionMultasDialogOpen.value = true
@@ -1135,22 +1192,13 @@ class BibliotecaViewModel(
         _isReportesDialogOpen.value = false
     }
 
-    val inventarioConLectores: StateFlow<List<LibroConCirculacion>> = repository.inventarioConLectores.stateIn(
-        scope = viewModelScope,
-        started = SharingStarted.WhileSubscribed(5000),
-        initialValue = emptyList()
-    )
-
-    private val _isPanelInventarioOpen = MutableStateFlow(false)
-    val isPanelInventarioOpen: StateFlow<Boolean> = _isPanelInventarioOpen.asStateFlow()
-
-    fun abrirPanelInventario() {
-        _isPanelInventarioOpen.value = true
-    }
-
-    fun cerrarPanelInventario() {
-        _isPanelInventarioOpen.value = false
-    }
+    val prestamosActivosPorLibro: StateFlow<Map<Long, List<Prestamo>>> = repository.prestamosActivos
+        .map { activos -> activos.groupBy { it.libroId } }
+        .stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(5000),
+            initialValue = emptyMap()
+        )
 
     // -------------------------------------------------------------------------
     // DIÁLOGOS Y MODALES
@@ -1313,13 +1361,6 @@ class BibliotecaViewModel(
 
     fun limpiarMensaje() {
         _mensajeNotificacion.value = null
-    }
-
-    fun recargarDatosDemo() {
-        viewModelScope.launch {
-            repository.recargarDatosIniciales()
-            _mensajeNotificacion.value = "Datos de prueba recargados."
-        }
     }
 }
 

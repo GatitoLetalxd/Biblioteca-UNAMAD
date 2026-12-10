@@ -4,6 +4,7 @@ import android.app.Activity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.IntentSenderRequest
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -17,6 +18,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -37,8 +39,6 @@ import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -46,6 +46,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -60,6 +61,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
@@ -72,9 +74,14 @@ import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.biblioteca.BuildConfig
 import com.example.biblioteca.R
 import com.example.biblioteca.model.RolUsuario
-import com.example.biblioteca.ui.theme.AmberAccent
+import com.example.biblioteca.ui.components.BibliotecaBrandLogo
+import com.example.biblioteca.ui.components.BrandLogoStyle
+import com.example.biblioteca.ui.components.GlassCard
+import com.example.biblioteca.ui.components.backgroundBlurIfSupported
+import com.example.biblioteca.ui.theme.LocalIsDarkTheme
 import com.example.biblioteca.util.GoogleAuthHelper
 import kotlinx.coroutines.launch
 
@@ -93,6 +100,7 @@ fun LoginScreen(
     val context = LocalContext.current
     val coroutineScope = rememberCoroutineScope()
     var isLaunchingGoogle by remember { mutableStateOf(false) }
+    var showDemoAccess by remember { mutableStateOf(false) }
     val googleBusy = isGoogleLoading || isLaunchingGoogle
 
     val googleSignInLauncher = rememberLauncherForActivityResult(
@@ -116,75 +124,87 @@ fun LoginScreen(
         }
     }
 
-    Box(
-        modifier = modifier
-            .fillMaxSize()
-            .background(
-                brush = Brush.verticalGradient(
-                    colors = listOf(
-                        MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.5f),
-                        MaterialTheme.colorScheme.background
-                    ),
-                    startY = 0f,
-                    endY = 800f
+    val isDark = LocalIsDarkTheme.current
+    val glassFieldColors = OutlinedTextFieldDefaults.colors(
+        focusedContainerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.58f),
+        unfocusedContainerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.42f)
+    )
+
+    Box(modifier = modifier.fillMaxSize()) {
+        // Fondo fotográfico del atrio bibliotecario con blur hardware en capa decorativa (API 31+)
+        Image(
+            painter = painterResource(id = R.drawable.bg_login_library),
+            contentDescription = null,
+            contentScale = ContentScale.Crop,
+            modifier = Modifier
+                .fillMaxSize()
+                .backgroundBlurIfSupported(6.dp)
+        )
+
+        // Scrim atmosférico adaptativo para máxima legibilidad del encabezado y tarjetas glass
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(
+                    brush = Brush.verticalGradient(
+                        colors = if (isDark) {
+                            listOf(
+                                Color(0xFF050A14).copy(alpha = 0.62f),
+                                Color(0xFF06111C).copy(alpha = 0.78f),
+                                Color(0xFF050912).copy(alpha = 0.90f)
+                            )
+                        } else {
+                            listOf(
+                                Color(0xFF082420).copy(alpha = 0.58f),
+                                Color(0xFF0A1F28).copy(alpha = 0.68f),
+                                Color(0xFF07131B).copy(alpha = 0.82f)
+                            )
+                        }
+                    )
                 )
-            )
-    ) {
+        )
+
         Column(
             modifier = Modifier
                 .fillMaxSize()
+                .systemBarsPadding()
                 .verticalScroll(rememberScrollState())
                 .padding(24.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center
         ) {
-            Spacer(modifier = Modifier.height(24.dp))
-
-            // Cabecera Institucional UNAMAD con Logo Oficial
-            Surface(
-                shape = CircleShape,
-                color = MaterialTheme.colorScheme.surface,
-                shadowElevation = 6.dp,
-                modifier = Modifier.size(92.dp)
-            ) {
-                Box(contentAlignment = Alignment.Center) {
-                    Image(
-                        painter = painterResource(id = R.drawable.logo_biblioteca),
-                        contentDescription = "Logo Oficial Biblioteca UNAMAD",
-                        contentScale = ContentScale.Fit,
-                        modifier = Modifier
-                            .size(72.dp)
-                            .padding(6.dp)
-                    )
-                }
-            }
-
             Spacer(modifier = Modifier.height(16.dp))
+
+            // Cabecera Institucional UNAMAD en medallón Glass
+            BibliotecaBrandLogo(
+                size = 94.dp,
+                style = BrandLogoStyle.Hero,
+                contentDescription = "Logo Oficial Biblioteca UNAMAD"
+            )
+
+            Spacer(modifier = Modifier.height(14.dp))
 
             Text(
                 text = "BIBLIOTECA CENTRAL",
                 style = MaterialTheme.typography.titleLarge,
                 fontWeight = FontWeight.Black,
-                color = MaterialTheme.colorScheme.onBackground,
-                letterSpacing = 1.sp
+                color = Color.White,
+                letterSpacing = 1.2.sp
             )
 
             Text(
                 text = "Universidad Nacional Amazónica de Madre de Dios",
                 style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                color = Color(0xFFD1E5E0),
                 textAlign = TextAlign.Center
             )
 
-            Spacer(modifier = Modifier.height(28.dp))
+            Spacer(modifier = Modifier.height(24.dp))
 
-            // Tarjeta de Formulario de Inicio de Sesión
-            Card(
-                shape = RoundedCornerShape(20.dp),
-                colors = CardDefaults.cardColors(
-                    containerColor = MaterialTheme.colorScheme.surface
-                ),
-                elevation = CardDefaults.cardElevation(defaultElevation = 4.dp),
+            // Tarjeta Glassmorphism de Formulario de Inicio de Sesión
+            GlassCard(
+                overImage = true,
+                shape = RoundedCornerShape(26.dp),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Column(
@@ -253,7 +273,8 @@ fun LoginScreen(
                             keyboardType = KeyboardType.Text,
                             imeAction = ImeAction.Next
                         ),
-                        shape = RoundedCornerShape(12.dp),
+                        shape = RoundedCornerShape(14.dp),
+                        colors = glassFieldColors,
                         modifier = Modifier.fillMaxWidth()
                     )
 
@@ -292,7 +313,8 @@ fun LoginScreen(
                                 viewModel.iniciarSesion()
                             }
                         ),
-                        shape = RoundedCornerShape(12.dp),
+                        shape = RoundedCornerShape(14.dp),
+                        colors = glassFieldColors,
                         modifier = Modifier.fillMaxWidth()
                     )
 
@@ -455,134 +477,155 @@ fun LoginScreen(
                 }
             }
 
-            Spacer(modifier = Modifier.height(24.dp))
+            if (BuildConfig.DEBUG) {
+                Spacer(modifier = Modifier.height(16.dp))
 
-            // Sección de Acceso Rápido Demo (1-Toque)
-            Card(
-                shape = RoundedCornerShape(16.dp),
-                colors = CardDefaults.cardColors(
-                    containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.95f)
-                ),
-                elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Column(
-                    modifier = Modifier.padding(18.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally
+                TextButton(
+                    onClick = { showDemoAccess = !showDemoAccess }
                 ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.Center
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.Bolt,
-                            contentDescription = null,
-                            tint = AmberAccent,
-                            modifier = Modifier.size(18.dp)
-                        )
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Text(
-                            text = "Acceso Rápido de Prueba (Demo)",
-                            style = MaterialTheme.typography.titleSmall,
-                            fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.primary
-                        )
-                    }
-                    Text(
-                        text = "Toca un rol para ingresar directamente sin escribir:",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        fontSize = 12.sp,
-                        textAlign = TextAlign.Center
+                    Icon(
+                        imageVector = Icons.Default.Bolt,
+                        contentDescription = null,
+                        tint = Color(0xFF34D399),
+                        modifier = Modifier.size(16.dp)
                     )
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text(
+                        text = if (showDemoAccess) "Ocultar acceso de prueba" else "Mostrar acceso rápido de prueba (Demo)",
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = Color.White.copy(alpha = 0.90f)
+                    )
+                }
 
-                    Spacer(modifier = Modifier.height(14.dp))
-
-                    // Botón Demo Estudiante
-                    OutlinedButton(
-                        onClick = { viewModel.iniciarSesionRapida(RolUsuario.ESTUDIANTE) },
-                        shape = RoundedCornerShape(12.dp),
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.School,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.size(18.dp)
-                        )
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Column(horizontalAlignment = Alignment.Start) {
-                            Text(
-                                text = "Entrar como Estudiante",
-                                fontWeight = FontWeight.Bold,
-                                fontSize = 13.sp,
-                                color = MaterialTheme.colorScheme.onSurface
-                            )
-                            Text(
-                                text = "Jhordy Pérez (20230451) • Ing. Sistemas",
-                                fontSize = 10.sp,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-                    }
-
+                if (showDemoAccess) {
                     Spacer(modifier = Modifier.height(8.dp))
 
-                    // Botón Demo Bibliotecario
-                    OutlinedButton(
-                        onClick = { viewModel.iniciarSesionRapida(RolUsuario.BIBLIOTECARIO) },
-                        shape = RoundedCornerShape(12.dp),
+                    // Sección Glass de Acceso Rápido Demo (1-Toque) solo en compilación Debug
+                    GlassCard(
+                        overImage = true,
+                        shape = RoundedCornerShape(20.dp),
                         modifier = Modifier.fillMaxWidth()
                     ) {
-                        Icon(
-                            imageVector = Icons.Default.AdminPanelSettings,
-                            contentDescription = null,
-                            tint = AmberAccent,
-                            modifier = Modifier.size(18.dp)
-                        )
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Column(horizontalAlignment = Alignment.Start) {
+                        Column(
+                            modifier = Modifier.padding(18.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.Center
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.Bolt,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.secondary,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text(
+                                    text = "Acceso Rápido de Prueba (Demo)",
+                                    style = MaterialTheme.typography.titleSmall,
+                                    fontWeight = FontWeight.Bold,
+                                    color = MaterialTheme.colorScheme.primary
+                                )
+                            }
                             Text(
-                                text = "Entrar como Bibliotecario",
-                                fontWeight = FontWeight.Bold,
-                                fontSize = 13.sp,
-                                color = MaterialTheme.colorScheme.onSurface
+                                text = "Toca un rol para ingresar directamente sin escribir:",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                fontSize = 12.sp,
+                                textAlign = TextAlign.Center
                             )
-                            Text(
-                                text = "Carlos Gutiérrez (BIBLIO-01) • Ventanilla",
-                                fontSize = 10.sp,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-                    }
 
-                    Spacer(modifier = Modifier.height(8.dp))
+                            Spacer(modifier = Modifier.height(14.dp))
 
-                    // Botón Demo Administrador
-                    OutlinedButton(
-                        onClick = { viewModel.iniciarSesionRapida(RolUsuario.ADMIN) },
-                        shape = RoundedCornerShape(12.dp),
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.Security,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.size(18.dp)
-                        )
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Column(horizontalAlignment = Alignment.Start) {
-                            Text(
-                                text = "Entrar como Administrador",
-                                fontWeight = FontWeight.Bold,
-                                fontSize = 13.sp,
-                                color = MaterialTheme.colorScheme.onSurface
-                            )
-                            Text(
-                                text = "Ronald Vásquez (ADMIN-01) • Dirección",
-                                fontSize = 10.sp,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
+                            // Botón Demo Estudiante
+                            OutlinedButton(
+                                onClick = { viewModel.iniciarSesionRapida(RolUsuario.ESTUDIANTE) },
+                                shape = RoundedCornerShape(12.dp),
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.School,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                                Spacer(modifier = Modifier.width(8.dp))
+                                Column(horizontalAlignment = Alignment.Start) {
+                                    Text(
+                                        text = "Entrar como Estudiante",
+                                        fontWeight = FontWeight.Bold,
+                                        fontSize = 13.sp,
+                                        color = MaterialTheme.colorScheme.onSurface
+                                    )
+                                    Text(
+                                        text = "Jhordy Pérez (20230451) • Ing. Sistemas",
+                                        fontSize = 10.sp,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                            }
+
+                            Spacer(modifier = Modifier.height(8.dp))
+
+                            // Botón Demo Bibliotecario
+                            OutlinedButton(
+                                onClick = { viewModel.iniciarSesionRapida(RolUsuario.BIBLIOTECARIO) },
+                                shape = RoundedCornerShape(12.dp),
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.AdminPanelSettings,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.secondary,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                                Spacer(modifier = Modifier.width(8.dp))
+                                Column(horizontalAlignment = Alignment.Start) {
+                                    Text(
+                                        text = "Entrar como Bibliotecario",
+                                        fontWeight = FontWeight.Bold,
+                                        fontSize = 13.sp,
+                                        color = MaterialTheme.colorScheme.onSurface
+                                    )
+                                    Text(
+                                        text = "Carlos Gutiérrez (BIBLIO-01) • Ventanilla",
+                                        fontSize = 10.sp,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                            }
+
+                            Spacer(modifier = Modifier.height(8.dp))
+
+                            // Botón Demo Administrador
+                            OutlinedButton(
+                                onClick = { viewModel.iniciarSesionRapida(RolUsuario.ADMIN) },
+                                shape = RoundedCornerShape(12.dp),
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.Security,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.tertiary,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                                Spacer(modifier = Modifier.width(8.dp))
+                                Column(horizontalAlignment = Alignment.Start) {
+                                    Text(
+                                        text = "Entrar como Administrador",
+                                        fontWeight = FontWeight.Bold,
+                                        fontSize = 13.sp,
+                                        color = MaterialTheme.colorScheme.onSurface
+                                    )
+                                    Text(
+                                        text = "Ronald Vásquez (ADMIN-01) • Dirección",
+                                        fontSize = 10.sp,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                            }
                         }
                     }
                 }

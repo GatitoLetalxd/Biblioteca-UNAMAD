@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="64dp"
+    android:height="64dp"
+    android:viewportWidth="64"
+    android:viewportHeight="64">
+    <!-- Left book page -->
+    <path
+        android:fillColor="#0B5E4A"
+        android:pathData="M 8,24 C 8,21.8 9.8,20.2 12,20.5 C 19,21.5 25.5,24.8 30,29.5 L 30,49.5 C 25.2,45.6 18.8,43.2 11.4,42.6 C 9.4,42.4 8,40.8 8,38.8 Z" />
+    <!-- Right book page -->
+    <path
+        android:fillColor="#0F766E"
+        android:pathData="M 56,24 C 56,21.8 54.2,20.2 52,20.5 C 45,21.5 38.5,24.8 34,29.5 L 34,49.5 C 38.8,45.6 45.2,43.2 52.6,42.6 C 54.6,42.4 56,40.8 56,38.8 Z" />
+    <!-- Supporting spine cradle -->
+    <path
+        android:fillColor="#0284C7"
+        android:pathData="M 11.5,46.0 C 19.2,46.8 26.0,49.4 32,53.6 C 38.0,49.4 44.8,46.8 52.5,46.0 C 53.7,45.9 54.6,46.8 54.6,48.0 C 54.6,49.0 53.8,49.9 52.7,50.0 C 45.4,50.8 38.8,53.3 33.1,57.4 C 32.4,57.9 31.6,57.9 30.9,57.4 C 25.2,53.3 18.6,50.8 11.3,50.0 C 10.2,49.9 9.4,49.0 9.4,48.0 C 9.4,46.8 10.3,45.9 11.5,46.0 Z" />
+    <!-- Amazonian leaf left half -->
+    <path
+        android:fillColor="#10B981"
+        android:pathData="M 31.1,6.2 C 25.6,9.4 22.8,14.2 23.6,18.8 C 24.2,22.0 27.1,24.1 31.1,24.8 Z" />
+    <!-- Amazonian leaf right half -->
+    <path
+        android:fillColor="#059669"
+        android:pathData="M 32.9,6.2 C 38.4,9.4 41.2,14.2 40.4,18.8 C 39.8,22.0 36.9,24.1 32.9,24.8 Z" />
+</vector>

@@ -230,4 +230,37 @@ class BibliotecaLogicTest {
         assertEquals(true, roundTrip.googleVinculado)
         assertEquals(original.fechaRegistro, roundTrip.fechaRegistro)
     }
+
+    @Test
+    fun testRolesPermisosAdminBibliotecarioEstudiante() {
+        val admin = Usuario(id = 1, codigo = "ADMIN-01", nombre = "Ronald", apellidos = "Vásquez", rol = RolUsuario.ADMIN)
+        val biblio = Usuario(id = 2, codigo = "BIBLIO-01", nombre = "Carlos", apellidos = "Gutiérrez", rol = RolUsuario.BIBLIOTECARIO)
+        val estudiante = Usuario(id = 3, codigo = "20230451", nombre = "Jhordy", apellidos = "Pérez", rol = RolUsuario.ESTUDIANTE)
+
+        assertTrue(admin.esAdmin)
+        assertTrue(admin.esBibliotecario)
+        assertFalse(admin.esEstudiante)
+
+        assertFalse(biblio.esAdmin)
+        assertTrue(biblio.esBibliotecario)
+        assertFalse(biblio.esEstudiante)
+
+        assertFalse(estudiante.esAdmin)
+        assertFalse(estudiante.esBibliotecario)
+        assertTrue(estudiante.esEstudiante)
+    }
+
+    @Test
+    fun testFiltroCandidatosPrestamoFisicoExcluyeDigitales() {
+        val libros = listOf(
+            Libro(id = 1, titulo = "Solo Digital", autor = "A", categoria = "Sistemas", formato = FormatoLibro.DIGITAL, ejemplaresTotales = 1, ejemplaresDisponibles = 1),
+            Libro(id = 2, titulo = "Físico Agotado", autor = "B", categoria = "Sistemas", formato = FormatoLibro.FISICO, ejemplaresTotales = 2, ejemplaresDisponibles = 0),
+            Libro(id = 3, titulo = "Físico Disponible", autor = "C", categoria = "Sistemas", formato = FormatoLibro.FISICO, ejemplaresTotales = 3, ejemplaresDisponibles = 2),
+            Libro(id = 4, titulo = "Híbrido Disponible", autor = "D", categoria = "Forestal", formato = FormatoLibro.HIBRIDO, ejemplaresTotales = 4, ejemplaresDisponibles = 1),
+            Libro(id = 5, titulo = "Híbrido Agotado", autor = "E", categoria = "Forestal", formato = FormatoLibro.HIBRIDO, ejemplaresTotales = 2, ejemplaresDisponibles = 0)
+        )
+
+        val candidatos = libros.filter { it.formato != FormatoLibro.DIGITAL && it.ejemplaresDisponibles > 0 }
+        assertEquals(listOf(3L, 4L), candidatos.map { it.id })
+    }
 }

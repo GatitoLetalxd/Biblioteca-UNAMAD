@@ -27,20 +27,27 @@ import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.ErrorOutline
 import androidx.compose.material.icons.filled.Key
+import androidx.compose.material.icons.filled.PersonAdd
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Visibility
+import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -54,9 +61,12 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.biblioteca.model.RolUsuario
 import com.example.biblioteca.model.Usuario
 import com.example.biblioteca.ui.theme.StatusAvailableBg
 import com.example.biblioteca.ui.theme.StatusAvailableText
@@ -73,6 +83,7 @@ fun GestionUsuariosAdminDialog(
     val currentUser by viewModel.usuarioActual.collectAsState()
     var queryInput by remember { mutableStateOf(state.query) }
     var usuarioParaEditarEmail by remember { mutableStateOf<Usuario?>(null) }
+    var showCrearPersonalDialog by remember { mutableStateOf(false) }
     val context = LocalContext.current
 
     AlertDialog(
@@ -87,7 +98,7 @@ fun GestionUsuariosAdminDialog(
                 )
                 Spacer(modifier = Modifier.width(8.dp))
                 Text(
-                    text = "Accesos y Restablecimiento",
+                    text = "Personal y Accesos",
                     fontWeight = FontWeight.Bold,
                     fontSize = 17.sp
                 )
@@ -97,9 +108,30 @@ fun GestionUsuariosAdminDialog(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .fillMaxHeight(0.78f),
+                    .fillMaxHeight(0.80f),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
+                Button(
+                    onClick = { showCrearPersonalDialog = true },
+                    shape = RoundedCornerShape(12.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = MaterialTheme.colorScheme.primary,
+                        contentColor = MaterialTheme.colorScheme.onPrimary
+                    ),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.PersonAdd,
+                        contentDescription = null,
+                        modifier = Modifier.size(16.dp)
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(
+                        text = "Crear Bibliotecario / Admin",
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -352,6 +384,234 @@ fun GestionUsuariosAdminDialog(
             }
         )
     }
+
+    if (showCrearPersonalDialog) {
+        AdminCrearPersonalSubDialog(
+            onDismiss = { showCrearPersonalDialog = false },
+            onSave = { codigo, password, nombre, apellido, area, telefono, email, rol, onSuccess, onError ->
+                viewModel.crearPersonalAdmin(
+                    codigo = codigo,
+                    password = password,
+                    nombre = nombre,
+                    apellido = apellido,
+                    carreraOArea = area,
+                    telefono = telefono,
+                    email = email,
+                    rol = rol,
+                    onSuccess = onSuccess,
+                    onError = onError
+                )
+            }
+        )
+    }
+}
+
+@Composable
+private fun AdminCrearPersonalSubDialog(
+    onDismiss: () -> Unit,
+    onSave: (
+        codigo: String,
+        password: String,
+        nombre: String,
+        apellido: String,
+        carreraOArea: String,
+        telefono: String,
+        email: String,
+        rol: RolUsuario,
+        onSuccess: () -> Unit,
+        onError: (String) -> Unit
+    ) -> Unit
+) {
+    var rolSeleccionado by remember { mutableStateOf(RolUsuario.BIBLIOTECARIO) }
+    var codigoInput by remember { mutableStateOf("") }
+    var nombreInput by remember { mutableStateOf("") }
+    var apellidoInput by remember { mutableStateOf("") }
+    var emailInput by remember { mutableStateOf("") }
+    var areaInput by remember { mutableStateOf("Atención en Sala y Circulación") }
+    var telefonoInput by remember { mutableStateOf("") }
+    var passwordInput by remember { mutableStateOf("") }
+    var passwordVisible by remember { mutableStateOf(false) }
+    var isSaving by remember { mutableStateOf(false) }
+    var errorMsg by remember { mutableStateOf<String?>(null) }
+
+    val defaultAreaBiblio = "Atención en Sala y Circulación"
+    val defaultAreaAdmin = "Dirección de Biblioteca Central UNAMAD"
+
+    AlertDialog(
+        onDismissRequest = { if (!isSaving) onDismiss() },
+        title = {
+            Text(
+                text = "Crear Cuenta de Personal",
+                fontSize = 16.sp,
+                fontWeight = FontWeight.Bold
+            )
+        },
+        text = {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                if (errorMsg != null) {
+                    Text(
+                        text = errorMsg!!,
+                        color = MaterialTheme.colorScheme.error,
+                        fontSize = 12.sp
+                    )
+                }
+
+                Text(
+                    text = "Rol institucional *",
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    FilterChip(
+                        selected = rolSeleccionado == RolUsuario.BIBLIOTECARIO,
+                        onClick = {
+                            rolSeleccionado = RolUsuario.BIBLIOTECARIO
+                            if (areaInput.isBlank() || areaInput == defaultAreaAdmin) {
+                                areaInput = defaultAreaBiblio
+                            }
+                            errorMsg = null
+                        },
+                        label = { Text("Bibliotecario", fontSize = 12.sp) },
+                        modifier = Modifier.weight(1f)
+                    )
+                    FilterChip(
+                        selected = rolSeleccionado == RolUsuario.ADMIN,
+                        onClick = {
+                            rolSeleccionado = RolUsuario.ADMIN
+                            if (areaInput.isBlank() || areaInput == defaultAreaBiblio) {
+                                areaInput = defaultAreaAdmin
+                            }
+                            errorMsg = null
+                        },
+                        label = { Text("Administrador", fontSize = 12.sp) },
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+
+                OutlinedTextField(
+                    value = codigoInput,
+                    onValueChange = { codigoInput = it; errorMsg = null },
+                    label = { Text("Código de personal *") },
+                    placeholder = { Text("Ej: BIBLIO-02") },
+                    singleLine = true,
+                    shape = RoundedCornerShape(12.dp),
+                    modifier = Modifier.fillMaxWidth()
+                )
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    OutlinedTextField(
+                        value = nombreInput,
+                        onValueChange = { nombreInput = it; errorMsg = null },
+                        label = { Text("Primer nombre *") },
+                        singleLine = true,
+                        shape = RoundedCornerShape(12.dp),
+                        modifier = Modifier.weight(1f)
+                    )
+                    OutlinedTextField(
+                        value = apellidoInput,
+                        onValueChange = { apellidoInput = it; errorMsg = null },
+                        label = { Text("Primer apellido *") },
+                        singleLine = true,
+                        shape = RoundedCornerShape(12.dp),
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+
+                OutlinedTextField(
+                    value = emailInput,
+                    onValueChange = { emailInput = it; errorMsg = null },
+                    label = { Text("Correo electrónico *") },
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
+                    singleLine = true,
+                    shape = RoundedCornerShape(12.dp),
+                    modifier = Modifier.fillMaxWidth()
+                )
+
+                OutlinedTextField(
+                    value = areaInput,
+                    onValueChange = { areaInput = it; errorMsg = null },
+                    label = { Text("Área / Cargo *") },
+                    singleLine = true,
+                    shape = RoundedCornerShape(12.dp),
+                    modifier = Modifier.fillMaxWidth()
+                )
+
+                OutlinedTextField(
+                    value = telefonoInput,
+                    onValueChange = { telefonoInput = it.filter { ch -> ch.isDigit() }.take(15); errorMsg = null },
+                    label = { Text("Teléfono (opcional)") },
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
+                    singleLine = true,
+                    shape = RoundedCornerShape(12.dp),
+                    modifier = Modifier.fillMaxWidth()
+                )
+
+                OutlinedTextField(
+                    value = passwordInput,
+                    onValueChange = { passwordInput = it; errorMsg = null },
+                    label = { Text("Contraseña inicial *") },
+                    singleLine = true,
+                    visualTransformation = if (passwordVisible) VisualTransformation.None else PasswordVisualTransformation(),
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+                    trailingIcon = {
+                        IconButton(onClick = { passwordVisible = !passwordVisible }) {
+                            Icon(
+                                imageVector = if (passwordVisible) Icons.Default.VisibilityOff else Icons.Default.Visibility,
+                                contentDescription = if (passwordVisible) "Ocultar" else "Mostrar"
+                            )
+                        }
+                    },
+                    shape = RoundedCornerShape(12.dp),
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
+        },
+        confirmButton = {
+            Button(
+                onClick = {
+                    isSaving = true
+                    errorMsg = null
+                    onSave(
+                        codigoInput,
+                        passwordInput,
+                        nombreInput,
+                        apellidoInput,
+                        areaInput,
+                        telefonoInput,
+                        emailInput,
+                        rolSeleccionado,
+                        { isSaving = false; onDismiss() },
+                        { err -> isSaving = false; errorMsg = err }
+                    )
+                },
+                enabled = !isSaving,
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = MaterialTheme.colorScheme.primary,
+                    contentColor = MaterialTheme.colorScheme.onPrimary
+                )
+            ) {
+                Text(if (isSaving) "Creando..." else "Crear Cuenta", fontWeight = FontWeight.Bold)
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss, enabled = !isSaving) {
+                Text("Cancelar")
+            }
+        }
+    )
 }
 
 @Composable

@@ -132,12 +132,4 @@ data class ReporteInstitucional(
     val topCarreras: List<CarreraStats> = emptyList()
 )
 
-data class LibroConCirculacion(
-    val libro: Libro,
-    val prestamosFisicosActivos: List<Prestamo> = emptyList()
-) {
-    val ejemplaresPrestados: Int get() = prestamosFisicosActivos.size
-    val enPosesionDeLectores: Boolean get() = prestamosFisicosActivos.isNotEmpty()
-}
-
 

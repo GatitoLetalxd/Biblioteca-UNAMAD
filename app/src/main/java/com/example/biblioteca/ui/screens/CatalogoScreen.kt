@@ -29,6 +29,7 @@ import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.SearchOff
 import androidx.compose.material.icons.filled.Sort
 import androidx.compose.material.icons.filled.Tune
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.Button
@@ -44,6 +45,7 @@ import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -58,15 +60,19 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.biblioteca.R
 import com.example.biblioteca.model.FormatoLibro
+import com.example.biblioteca.model.Libro
 import com.example.biblioteca.ui.components.BookCard
 import com.example.biblioteca.ui.components.BookCardSkeleton
 import com.example.biblioteca.ui.components.EmptyStateView
+import com.example.biblioteca.ui.components.ImageHeroBanner
 
 import com.example.biblioteca.ui.viewmodel.BibliotecaViewModel
 import com.example.biblioteca.ui.viewmodel.OrdenamientoCatalogo
@@ -80,10 +86,12 @@ fun CatalogoScreen(
 ) {
     val uiState by viewModel.catalogoUiState.collectAsState()
     val usuario by viewModel.usuarioActual.collectAsState()
+    val prestamosActivosPorLibro by viewModel.prestamosActivosPorLibro.collectAsState()
     val esBibliotecario = usuario?.esBibliotecario == true
     val haptic = LocalHapticFeedback.current
 
     var showBottomSheet by remember { mutableStateOf(false) }
+    var libroParaEliminar by remember { mutableStateOf<Libro?>(null) }
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val coroutineScope = rememberCoroutineScope()
 
@@ -103,6 +111,7 @@ fun CatalogoScreen(
     }
 
     Scaffold(
+        containerColor = Color.Transparent,
         contentWindowInsets = WindowInsets(0.dp),
         floatingActionButton = {
             if (esBibliotecario) {
@@ -168,7 +177,9 @@ fun CatalogoScreen(
                         shape = RoundedCornerShape(14.dp),
                         colors = OutlinedTextFieldDefaults.colors(
                             focusedBorderColor = MaterialTheme.colorScheme.primary,
-                            unfocusedBorderColor = MaterialTheme.colorScheme.outline.copy(alpha = 0.5f)
+                            unfocusedBorderColor = MaterialTheme.colorScheme.outline.copy(alpha = 0.5f),
+                            focusedContainerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.82f),
+                            unfocusedContainerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.70f)
                         )
                     )
 
@@ -308,6 +319,48 @@ fun CatalogoScreen(
                         contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
                         verticalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
+                        if (uiState.query.isBlank() && activeFiltersCount == 0) {
+                            item(key = "catalog_hero") {
+                                ImageHeroBanner(
+                                    imageRes = R.drawable.banner_catalog_header,
+                                    contentDescription = "Acervo Institucional UNAMAD",
+                                    minHeight = 122.dp,
+                                    shape = RoundedCornerShape(20.dp)
+                                ) {
+                                    Column(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .padding(18.dp),
+                                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                                    ) {
+                                        Surface(
+                                            shape = RoundedCornerShape(50),
+                                            color = Color.White.copy(alpha = 0.16f)
+                                        ) {
+                                            Text(
+                                                text = "Acervo Institucional UNAMAD",
+                                                color = Color(0xFFA7F3D0),
+                                                fontSize = 10.sp,
+                                                fontWeight = FontWeight.Bold,
+                                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                                            )
+                                        }
+                                        Text(
+                                            text = "Explora libros físicos y PDFs 24/7",
+                                            color = Color.White,
+                                            fontSize = 16.sp,
+                                            fontWeight = FontWeight.Bold
+                                        )
+                                        Text(
+                                            text = "${uiState.libros.size} títulos disponibles en biblioteca y repositorio digital",
+                                            color = Color.White.copy(alpha = 0.82f),
+                                            fontSize = 11.sp
+                                        )
+                                    }
+                                }
+                            }
+                        }
+
                         items(uiState.libros, key = { it.id }) { libro ->
                             BookCard(
                                 libro = libro,
@@ -325,9 +378,10 @@ fun CatalogoScreen(
                                 },
                                 onEliminarClick = {
                                     haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                                    viewModel.eliminarLibro(libro)
+                                    libroParaEliminar = libro
                                 },
-                                esBibliotecario = esBibliotecario
+                                esBibliotecario = esBibliotecario,
+                                prestamosActivos = if (esBibliotecario) prestamosActivosPorLibro[libro.id].orEmpty() else emptyList()
                             )
                         }
                     }
@@ -482,5 +536,34 @@ fun CatalogoScreen(
                 Spacer(modifier = Modifier.height(16.dp))
             }
         }
+    }
+
+    libroParaEliminar?.let { libro ->
+        AlertDialog(
+            onDismissRequest = { libroParaEliminar = null },
+            title = { Text("Eliminar Libro", fontWeight = FontWeight.Bold) },
+            text = {
+                Text("¿Seguro que deseas eliminar \"${libro.titulo}\" del catálogo? Esta acción no se puede deshacer.")
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        viewModel.eliminarLibro(libro)
+                        libroParaEliminar = null
+                    },
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = MaterialTheme.colorScheme.error,
+                        contentColor = MaterialTheme.colorScheme.onError
+                    )
+                ) {
+                    Text("Eliminar", fontWeight = FontWeight.Bold)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { libroParaEliminar = null }) {
+                    Text("Cancelar")
+                }
+            }
+        )
     }
 }

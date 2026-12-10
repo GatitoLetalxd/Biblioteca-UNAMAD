@@ -32,12 +32,10 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.example.biblioteca.ui.theme.AmberAccent
 import com.example.biblioteca.ui.theme.StatusAvailableBg
 import com.example.biblioteca.ui.theme.StatusAvailableText
 import com.example.biblioteca.ui.theme.StatusLoanBg
@@ -224,9 +222,9 @@ fun ReportesDialog(
                                         Surface(
                                             shape = CircleShape,
                                             color = when (index) {
-                                                0 -> AmberAccent
-                                                1 -> Color(0xFF94A3B8)
-                                                2 -> Color(0xFFCD7F32)
+                                                0 -> MaterialTheme.colorScheme.primary
+                                                1 -> MaterialTheme.colorScheme.secondary
+                                                2 -> MaterialTheme.colorScheme.tertiary
                                                 else -> MaterialTheme.colorScheme.surface
                                             },
                                             modifier = Modifier.size(22.dp)
@@ -236,7 +234,12 @@ fun ReportesDialog(
                                                     text = "#${index + 1}",
                                                     fontSize = 10.sp,
                                                     fontWeight = FontWeight.Black,
-                                                    color = if (index < 3) Color.Black else MaterialTheme.colorScheme.onSurface
+                                                    color = when (index) {
+                                                        0 -> MaterialTheme.colorScheme.onPrimary
+                                                        1 -> MaterialTheme.colorScheme.onSecondary
+                                                        2 -> MaterialTheme.colorScheme.onTertiary
+                                                        else -> MaterialTheme.colorScheme.onSurface
+                                                    }
                                                 )
                                             }
                                         }
@@ -332,7 +335,7 @@ fun ReportesDialog(
                                 Spacer(modifier = Modifier.height(4.dp))
                                 LinearProgressIndicator(
                                     progress = { carrera.porcentaje.coerceIn(0f, 1f) },
-                                    color = AmberAccent,
+                                    color = MaterialTheme.colorScheme.secondary,
                                     trackColor = MaterialTheme.colorScheme.surface,
                                     modifier = Modifier
                                         .fillMaxWidth()

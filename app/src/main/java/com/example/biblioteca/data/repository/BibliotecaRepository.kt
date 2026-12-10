@@ -24,7 +24,6 @@ import com.example.biblioteca.model.EstadoPrestamo
 import com.example.biblioteca.model.EstadoSolicitud
 import com.example.biblioteca.model.FormatoLibro
 import com.example.biblioteca.model.Libro
-import com.example.biblioteca.model.LibroConCirculacion
 import com.example.biblioteca.model.LibroPopular
 import com.example.biblioteca.model.Multa
 import com.example.biblioteca.model.Prestamo
@@ -124,9 +123,19 @@ class BibliotecaRepository(
             )
         )
 
+        limpiarDatosOperativosLocales()
         sincronizarLibros()
         sincronizarDatosOperativos(usuario)
         return usuario
+    }
+
+    /**
+     * Limpia tablas operativas cacheadas en Room respetando el orden hijo -> padre de llaves foráneas.
+     */
+    suspend fun limpiarDatosOperativosLocales() {
+        multaDao.deleteAllMultas()
+        solicitudPrestamoDao.deleteAllSolicitudes()
+        prestamoDao.deleteAllPrestamos()
     }
 
     /**
@@ -440,6 +449,65 @@ class BibliotecaRepository(
     }
 
     /**
+     * Administración (Solo ADMIN): crea un usuario de personal (BIBLIOTECARIO o ADMIN) en PostgreSQL.
+     */
+    suspend fun crearPersonalPorAdmin(
+        codigo: String,
+        password: String,
+        nombre: String,
+        apellido: String,
+        carreraOArea: String,
+        telefono: String,
+        email: String,
+        rol: RolUsuario
+    ): Result<Usuario> {
+        if (rol != RolUsuario.BIBLIOTECARIO && rol != RolUsuario.ADMIN) {
+            return Result.failure(Exception("Solo se pueden crear cuentas con rol BIBLIOTECARIO o ADMIN."))
+        }
+        return try {
+            val cleanPassword = password.trim()
+            val response = apiService.crearPersonalAdmin(
+                CrearPersonalRequest(
+                    codigo = codigo.trim(),
+                    password = cleanPassword,
+                    nombre = nombre.trim(),
+                    apellido = apellido.trim(),
+                    carreraOArea = carreraOArea.trim(),
+                    telefono = telefono.trim().ifBlank { null },
+                    email = email.trim().lowercase(Locale.ROOT),
+                    rol = rol.name
+                )
+            )
+            if (response.isSuccessful && response.body()?.data != null) {
+                val usuario = response.body()!!.data!!.toDomainUser()
+                usuarioDao.insertUsuario(
+                    UsuarioEntity(
+                        id = usuario.id,
+                        codigo = usuario.codigo,
+                        password = PasswordHasher.hash(cleanPassword),
+                        nombre = usuario.nombre,
+                        apellidos = usuario.apellidos,
+                        carreraOArea = usuario.carreraOArea,
+                        telefono = usuario.telefono,
+                        email = usuario.email,
+                        rol = usuario.rol.name,
+                        activo = usuario.activo,
+                        debeCambiarPassword = usuario.debeCambiarPassword,
+                        googleVinculado = usuario.googleVinculado
+                    )
+                )
+                Result.success(usuario)
+            } else {
+                val errorMsg = extraerMensajeError(response.errorBody()?.string())
+                    ?: "No se pudo crear la cuenta de personal (${response.code()})"
+                Result.failure(Exception(errorMsg))
+            }
+        } catch (e: Exception) {
+            Result.failure(Exception("Se requiere conexión con el servidor para crear personal."))
+        }
+    }
+
+    /**
      * Administración (Solo ADMIN): corrige el correo electrónico de un usuario.
      */
     suspend fun actualizarEmailPorAdmin(usuarioId: Long, nuevoEmail: String): Result<Usuario> {
@@ -540,6 +608,9 @@ class BibliotecaRepository(
             }
 
             libroDao.insertAll(entities)
+            if (entities.isNotEmpty()) {
+                libroDao.deleteRemovedLibrosSafely(entities.map { it.id })
+            }
             Log.d("BibliotecaRepo", "Sincronizados ${entities.size} libros desde el VPS hacia Room")
             return Result.success(entities.size)
         } catch (e: Exception) {
@@ -548,8 +619,37 @@ class BibliotecaRepository(
         return Result.failure(Exception("No se pudo conectar con el servidor"))
     }
 
+    private fun PrestamoRemoteDto.toEntity(): PrestamoEntity = PrestamoEntity(
+        id = id,
+        libroId = libroId,
+        nombreLector = nombreLector,
+        codigoLector = codigoLector,
+        carreraOArea = carreraOArea,
+        telefonoLector = telefonoLector ?: "",
+        fechaPrestamo = parseDateMillis(fechaPrestamo),
+        fechaDevolucionEstimada = parseDateMillis(fechaDevolucionEstimada),
+        fechaDevolucionReal = fechaDevolucionReal?.let { parseDateMillis(it) },
+        estado = estado,
+        notas = notas ?: ""
+    )
+
+    private fun MultaRemoteDto.toEntity(): MultaEntity = MultaEntity(
+        id = id,
+        prestamoId = prestamoId,
+        usuarioId = usuarioId,
+        codigoEstudiante = codigoEstudiante,
+        nombreEstudiante = nombreEstudiante,
+        tituloLibro = tituloLibro,
+        diasRetraso = diasRetraso,
+        montoTotal = montoTotal,
+        estado = estado,
+        fechaGeneracion = parseDateMillis(fechaGeneracion),
+        fechaPago = fechaPago?.let { parseDateMillis(it) },
+        observaciones = observaciones ?: ""
+    )
+
     /**
-     * Sincroniza solicitudes, préstamos y multas desde el VPS según el rol autenticado.
+     * Sincroniza y reconcilia solicitudes, préstamos y multas desde el VPS según el rol autenticado.
      */
     suspend fun sincronizarDatosOperativos(usuario: Usuario): Result<Unit> {
         if (sessionManager.getAuthToken().isNullOrBlank()) {
@@ -584,6 +684,7 @@ class BibliotecaRepository(
                             notas = dto.notas ?: ""
                         )
                     }
+                solicitudPrestamoDao.deleteAllSolicitudes()
                 if (entities.isNotEmpty()) {
                     solicitudPrestamoDao.insertAll(entities)
                 }
@@ -594,30 +695,8 @@ class BibliotecaRepository(
             } else {
                 apiService.getMisPrestamos()
             }
-            if (prestamosResp.isSuccessful && prestamosResp.body()?.data != null) {
-                val entities = prestamosResp.body()!!.data!!
-                    .filter { it.libroId in validLibroIds }
-                    .map { dto ->
-                        PrestamoEntity(
-                            id = dto.id,
-                            libroId = dto.libroId,
-                            nombreLector = dto.nombreLector,
-                            codigoLector = dto.codigoLector,
-                            carreraOArea = dto.carreraOArea,
-                            telefonoLector = dto.telefonoLector ?: "",
-                            fechaPrestamo = parseDateMillis(dto.fechaPrestamo),
-                            fechaDevolucionEstimada = parseDateMillis(dto.fechaDevolucionEstimada),
-                            fechaDevolucionReal = dto.fechaDevolucionReal?.let { parseDateMillis(it) },
-                            estado = dto.estado,
-                            notas = dto.notas ?: ""
-                        )
-                    }
-                if (entities.isNotEmpty()) {
-                    prestamoDao.insertAll(entities)
-                }
-            }
+            val remotePrestamos = if (prestamosResp.isSuccessful) prestamosResp.body()?.data else null
 
-            val validPrestamoIds = prestamoDao.getAllPrestamoIds().toSet()
             val remoteMultas: List<MultaRemoteDto>? = if (usuario.esBibliotecario) {
                 val multasResp = apiService.getMultas()
                 if (multasResp.isSuccessful) multasResp.body()?.data?.multas else null
@@ -626,27 +705,38 @@ class BibliotecaRepository(
                 if (solvenciaResp.isSuccessful) solvenciaResp.body()?.data?.multas else null
             }
 
-            if (remoteMultas != null) {
-                val entities = remoteMultas
+            if (remotePrestamos != null && remoteMultas != null) {
+                val prestamoEntities = remotePrestamos
+                    .filter { it.libroId in validLibroIds }
+                    .map { it.toEntity() }
+                multaDao.deleteAllMultas()
+                prestamoDao.deleteAllPrestamos()
+                if (prestamoEntities.isNotEmpty()) {
+                    prestamoDao.insertAll(prestamoEntities)
+                }
+
+                val validPrestamoIds = prestamoDao.getAllPrestamoIds().toSet()
+                val multaEntities = remoteMultas
                     .filter { it.prestamoId in validPrestamoIds }
-                    .map { dto ->
-                        MultaEntity(
-                            id = dto.id,
-                            prestamoId = dto.prestamoId,
-                            usuarioId = dto.usuarioId,
-                            codigoEstudiante = dto.codigoEstudiante,
-                            nombreEstudiante = dto.nombreEstudiante,
-                            tituloLibro = dto.tituloLibro,
-                            diasRetraso = dto.diasRetraso,
-                            montoTotal = dto.montoTotal,
-                            estado = dto.estado,
-                            fechaGeneracion = parseDateMillis(dto.fechaGeneracion),
-                            fechaPago = dto.fechaPago?.let { parseDateMillis(it) },
-                            observaciones = dto.observaciones ?: ""
-                        )
-                    }
-                if (entities.isNotEmpty()) {
-                    multaDao.insertAll(entities)
+                    .map { it.toEntity() }
+                if (multaEntities.isNotEmpty()) {
+                    multaDao.insertAll(multaEntities)
+                }
+            } else if (remotePrestamos != null) {
+                val prestamoEntities = remotePrestamos
+                    .filter { it.libroId in validLibroIds }
+                    .map { it.toEntity() }
+                if (prestamoEntities.isNotEmpty()) {
+                    prestamoDao.insertAll(prestamoEntities)
+                }
+            } else if (remoteMultas != null) {
+                val validPrestamoIds = prestamoDao.getAllPrestamoIds().toSet()
+                val multaEntities = remoteMultas
+                    .filter { it.prestamoId in validPrestamoIds }
+                    .map { it.toEntity() }
+                multaDao.deleteAllMultas()
+                if (multaEntities.isNotEmpty()) {
+                    multaDao.insertAll(multaEntities)
                 }
             }
 
@@ -869,6 +959,14 @@ class BibliotecaRepository(
             return Result.failure(Exception("En este momento no hay ejemplares físicos disponibles para préstamo."))
         }
 
+        if (solicitudPrestamoDao.countSolicitudPendienteLibroDirect(usuario.codigo, libroId) > 0) {
+            return Result.failure(Exception("Ya tienes una solicitud pendiente para este libro."))
+        }
+
+        if (prestamoDao.countPrestamoActivoLibroDirect(usuario.codigo, libroId) > 0) {
+            return Result.failure(Exception("Ya tienes un ejemplar de este libro en préstamo activo."))
+        }
+
         val entity = SolicitudPrestamoEntity(
             usuarioId = usuario.id,
             libroId = libroId,
@@ -889,7 +987,27 @@ class BibliotecaRepository(
     suspend fun aprobarSolicitud(solicitudId: Long): Result<Long> {
         try {
             val response = apiService.aprobarSolicitud(solicitudId)
-            if (!response.isSuccessful) {
+            val data = response.body()?.data
+            if (response.isSuccessful && data != null) {
+                val remotePrestamo = data.prestamo
+                val remoteSolicitud = data.solicitud
+
+                prestamoDao.insertPrestamo(remotePrestamo.toEntity())
+
+                val libroLocal = libroDao.getLibroById(remotePrestamo.libroId)
+                if (libroLocal != null && libroLocal.formato != FormatoLibro.DIGITAL.name) {
+                    libroDao.decrementarStock(remotePrestamo.libroId)
+                }
+
+                solicitudPrestamoDao.actualizarEstado(
+                    id = solicitudId,
+                    nuevoEstado = EstadoSolicitud.APROBADA.name,
+                    fechaRespuesta = parseDateMillis(remoteSolicitud.fechaRespuesta),
+                    motivo = null
+                )
+
+                return Result.success(remotePrestamo.id)
+            } else {
                 val msg = extraerMensajeError(response.errorBody()?.string())
                     ?: "No se pudo aprobar la solicitud en el servidor (${response.code()})"
                 return Result.failure(Exception(msg))
@@ -908,11 +1026,22 @@ class BibliotecaRepository(
         val libro = libroDao.getLibroById(solicitud.libroId)
             ?: return Result.failure(Exception("El libro solicitado ya no existe en el catálogo"))
 
-        if (libro.formato != FormatoLibro.DIGITAL.name && libro.ejemplaresDisponibles <= 0) {
+        if (libro.formato == FormatoLibro.DIGITAL.name) {
+            return Result.failure(Exception("Este libro es 100% digital y no requiere préstamo físico."))
+        }
+
+        if (libro.ejemplaresDisponibles <= 0) {
             return Result.failure(Exception("No hay ejemplares físicos disponibles para aprobar esta solicitud"))
         }
 
         val now = System.currentTimeMillis()
+        if (multaDao.countMultasPendientesDirect(solicitud.codigoEstudiante) > 0) {
+            return Result.failure(Exception("No se puede aprobar: el estudiante tiene multas pendientes de pago."))
+        }
+        if (prestamoDao.countPrestamosVencidosDirect(solicitud.codigoEstudiante, now) > 0) {
+            return Result.failure(Exception("No se puede aprobar: el estudiante tiene préstamos vencidos sin devolver."))
+        }
+
         val plazoMillis = solicitud.diasSolicitados.toLong() * 24L * 60 * 60 * 1000
         val fechaEstimada = now + plazoMillis
 
@@ -1076,20 +1205,6 @@ class BibliotecaRepository(
         list.filter { it.estado != EstadoPrestamo.DEVUELTO }
     }
 
-    val inventarioConLectores: Flow<List<LibroConCirculacion>> = combine(
-        todosLosLibros,
-        todosLosPrestamos
-    ) { libros, prestamos ->
-        val activos = prestamos.filter { it.estado != EstadoPrestamo.DEVUELTO }
-        libros.map { libro ->
-            val lectoresFisicos = activos.filter { it.libroId == libro.id }
-            LibroConCirculacion(
-                libro = libro,
-                prestamosFisicosActivos = lectoresFisicos
-            )
-        }
-    }
-
     fun prestamosPorCodigoLector(codigoLector: String): Flow<List<Prestamo>> {
         return prestamoDao.getPrestamosPorCodigoLector(codigoLector).map { list ->
             list.map { mapearPrestamoConEstado(it) }
@@ -1181,7 +1296,11 @@ class BibliotecaRepository(
         // 2. Fallback Offline en Room con verificación de disponibilidad y solvencia
         val libro = libroDao.getLibroById(libroId) ?: return Result.failure(Exception("Libro no encontrado"))
 
-        if (libro.formato != FormatoLibro.DIGITAL.name && libro.ejemplaresDisponibles <= 0) {
+        if (libro.formato == FormatoLibro.DIGITAL.name) {
+            return Result.failure(Exception("Este libro es 100% digital y no requiere préstamo físico."))
+        }
+
+        if (libro.ejemplaresDisponibles <= 0) {
             return Result.failure(Exception("No hay ejemplares disponibles para préstamo físico"))
         }
 
@@ -1191,6 +1310,9 @@ class BibliotecaRepository(
         }
         if (prestamoDao.countPrestamosVencidosDirect(cleanCodigo, now) > 0) {
             return Result.failure(Exception("Lector no solvente: tiene préstamos vencidos sin devolver."))
+        }
+        if (prestamoDao.countPrestamoActivoLibroDirect(cleanCodigo, libroId) > 0) {
+            return Result.failure(Exception("Este estudiante ya tiene un ejemplar de este libro en préstamo activo."))
         }
 
         val fechaDevolucionEstimada = now + (diasPrestamo.toLong() * 24L * 60 * 60 * 1000)

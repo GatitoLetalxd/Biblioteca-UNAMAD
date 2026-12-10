@@ -1,5 +1,6 @@
 package com.example.biblioteca.ui.screens
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -34,6 +35,7 @@ import androidx.compose.material.icons.filled.School
 import androidx.compose.material.icons.filled.Security
 import androidx.compose.material.icons.filled.VerifiedUser
 import androidx.compose.material.icons.filled.Warning
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -42,29 +44,35 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.biblioteca.R
+import com.example.biblioteca.ui.components.BibliotecaBrandLogo
+import com.example.biblioteca.ui.components.BrandLogoStyle
+import com.example.biblioteca.ui.components.GlassCard
+import com.example.biblioteca.ui.components.ImageHeroBanner
 import com.example.biblioteca.ui.dialogs.ActualizarEmailDialog
 import com.example.biblioteca.ui.dialogs.CambiarPasswordDialog
-import com.example.biblioteca.ui.theme.ThemeMode
 import com.example.biblioteca.ui.theme.StatusAvailableBg
 import com.example.biblioteca.ui.theme.StatusAvailableText
 import com.example.biblioteca.ui.theme.StatusDigitalBg
 import com.example.biblioteca.ui.theme.StatusDigitalText
+import com.example.biblioteca.ui.theme.ThemeMode
 
 
 import com.example.biblioteca.ui.viewmodel.BibliotecaViewModel
@@ -97,18 +105,17 @@ fun PerfilEstudianteScreen(
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
-        // Tarjeta Carnet Digital del Estudiante UNAMAD
-        Card(
-            shape = RoundedCornerShape(20.dp),
-            colors = CardDefaults.cardColors(
-                containerColor = MaterialTheme.colorScheme.surfaceVariant
-            ),
-            border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.4f)),
-            elevation = CardDefaults.cardElevation(defaultElevation = 3.dp),
-            modifier = Modifier.fillMaxWidth()
+        // Tarjeta Inteligente / Carnet Digital del Estudiante UNAMAD
+        ImageHeroBanner(
+            imageRes = R.drawable.banner_profile_card,
+            contentDescription = if (esBibliotecario) "Credencial Institucional" else "Carnet de Biblioteca",
+            minHeight = 178.dp,
+            shape = RoundedCornerShape(24.dp)
         ) {
             Column(
-                modifier = Modifier.padding(20.dp)
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(20.dp)
             ) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -116,23 +123,15 @@ fun PerfilEstudianteScreen(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Surface(
-                            shape = CircleShape,
-                            color = MaterialTheme.colorScheme.surface,
-                            modifier = Modifier.size(28.dp)
-                        ) {
-                            Box(contentAlignment = Alignment.Center) {
-                                Image(
-                                    painter = painterResource(id = R.drawable.logo_biblioteca),
-                                    contentDescription = "Logo UNAMAD",
-                                    modifier = Modifier.size(22.dp)
-                                )
-                            }
-                        }
+                        BibliotecaBrandLogo(
+                            size = 34.dp,
+                            style = BrandLogoStyle.Badge,
+                            contentDescription = "Logo UNAMAD"
+                        )
                         Spacer(modifier = Modifier.width(8.dp))
                         Text(
                             text = if (esBibliotecario) "CREDENCIAL INSTITUCIONAL" else "CARNET DE BIBLIOTECA",
-                            color = MaterialTheme.colorScheme.primary,
+                            color = Color(0xFFA7F3D0),
                             fontSize = 11.sp,
                             fontWeight = FontWeight.Bold,
                             letterSpacing = 1.sp
@@ -140,17 +139,18 @@ fun PerfilEstudianteScreen(
                     }
 
                     Surface(
-                        color = MaterialTheme.colorScheme.primary.copy(alpha = 0.15f),
-                        shape = RoundedCornerShape(50)
+                        color = Color.White.copy(alpha = 0.16f),
+                        shape = RoundedCornerShape(50),
+                        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.28f))
                     ) {
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
-                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                            modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp)
                         ) {
                             Icon(
                                 imageVector = Icons.Default.VerifiedUser,
                                 contentDescription = null,
-                                tint = MaterialTheme.colorScheme.primary,
+                                tint = Color(0xFFA7F3D0),
                                 modifier = Modifier.size(12.dp)
                             )
                             Spacer(modifier = Modifier.width(4.dp))
@@ -160,7 +160,7 @@ fun PerfilEstudianteScreen(
                                     esBibliotecario -> "Personal Activo"
                                     else -> "Lector Activo"
                                 },
-                                color = MaterialTheme.colorScheme.primary,
+                                color = Color.White,
                                 fontSize = 10.sp,
                                 fontWeight = FontWeight.Bold
                             )
@@ -168,21 +168,22 @@ fun PerfilEstudianteScreen(
                     }
                 }
 
-                Spacer(modifier = Modifier.height(16.dp))
+                Spacer(modifier = Modifier.height(18.dp))
 
                 Row(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    // Avatar con Iniciales
+                    // Avatar luminoso con iniciales
                     Surface(
                         shape = CircleShape,
-                        color = MaterialTheme.colorScheme.primaryContainer,
+                        color = Color.White.copy(alpha = 0.18f),
+                        border = BorderStroke(1.5.dp, Color(0xFF34D399).copy(alpha = 0.65f)),
                         modifier = Modifier.size(64.dp)
                     ) {
                         Box(contentAlignment = Alignment.Center) {
                             Text(
                                 text = usuario?.iniciales ?: "UN",
-                                color = MaterialTheme.colorScheme.onPrimaryContainer,
+                                color = Color.White,
                                 fontSize = 24.sp,
                                 fontWeight = FontWeight.Black
                             )
@@ -194,20 +195,20 @@ fun PerfilEstudianteScreen(
                     Column {
                         Text(
                             text = usuario?.nombreCompleto ?: "Usuario UNAMAD",
-                            color = MaterialTheme.colorScheme.onSurface,
+                            color = Color.White,
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.Bold
                         )
                         Spacer(modifier = Modifier.height(2.dp))
                         Text(
                             text = "Cód: ${usuario?.codigo ?: "---"}",
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            color = Color(0xFFD1E5E0),
                             fontSize = 13.sp,
                             fontWeight = FontWeight.Medium
                         )
                         Text(
                             text = usuario?.carreraOArea ?: if (esBibliotecario) "Biblioteca Central" else "Pregrado",
-                            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.8f),
+                            color = Color.White.copy(alpha = 0.80f),
                             fontSize = 11.sp
                         )
                     }
@@ -229,11 +230,8 @@ fun PerfilEstudianteScreen(
             horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             // Préstamos en curso
-            Card(
-                shape = RoundedCornerShape(16.dp),
-                colors = CardDefaults.cardColors(
-                    containerColor = MaterialTheme.colorScheme.surfaceVariant
-                ),
+            GlassCard(
+                shape = RoundedCornerShape(18.dp),
                 modifier = Modifier.weight(1f)
             ) {
                 Column(
@@ -257,11 +255,8 @@ fun PerfilEstudianteScreen(
             }
 
             // Historial devueltos
-            Card(
-                shape = RoundedCornerShape(16.dp),
-                colors = CardDefaults.cardColors(
-                    containerColor = MaterialTheme.colorScheme.surfaceVariant
-                ),
+            GlassCard(
+                shape = RoundedCornerShape(18.dp),
                 modifier = Modifier.weight(1f)
             ) {
                 Column(
@@ -272,7 +267,7 @@ fun PerfilEstudianteScreen(
                         text = "$totalDevueltos",
                         fontSize = 28.sp,
                         fontWeight = FontWeight.Black,
-                        color = MaterialTheme.colorScheme.onSurface
+                        color = MaterialTheme.colorScheme.secondary
                     )
                     Spacer(modifier = Modifier.height(4.dp))
                     Text(
@@ -453,11 +448,8 @@ fun PerfilEstudianteScreen(
         }
 
         // Datos Personales Registrados
-        Card(
-            shape = RoundedCornerShape(16.dp),
-            colors = CardDefaults.cardColors(
-                containerColor = MaterialTheme.colorScheme.surfaceVariant
-            ),
+        GlassCard(
+            shape = RoundedCornerShape(18.dp),
             modifier = Modifier.fillMaxWidth()
         ) {
             Column(
@@ -467,7 +459,8 @@ fun PerfilEstudianteScreen(
                 Text(
                     text = "Datos de Contacto Institucional",
                     style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.Bold
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onSurface
                 )
 
                 Row(
@@ -541,11 +534,8 @@ fun PerfilEstudianteScreen(
 
         if (!esBibliotecario) {
         // Normativa de la Biblioteca UNAMAD
-        Card(
-            shape = RoundedCornerShape(16.dp),
-            colors = CardDefaults.cardColors(
-                containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
-            ),
+        GlassCard(
+            shape = RoundedCornerShape(18.dp),
             modifier = Modifier.fillMaxWidth()
         ) {
             Column(
@@ -587,11 +577,8 @@ fun PerfilEstudianteScreen(
         }
 
         // Seguridad de la Cuenta
-        Card(
-            shape = RoundedCornerShape(16.dp),
-            colors = CardDefaults.cardColors(
-                containerColor = MaterialTheme.colorScheme.surfaceVariant
-            ),
+        GlassCard(
+            shape = RoundedCornerShape(18.dp),
             modifier = Modifier.fillMaxWidth()
         ) {
             Column(
@@ -652,11 +639,8 @@ fun PerfilEstudianteScreen(
         }
 
         // Configuración de Apariencia y Tema Visual
-        Card(
-            shape = RoundedCornerShape(16.dp),
-            colors = CardDefaults.cardColors(
-                containerColor = MaterialTheme.colorScheme.surfaceVariant
-            ),
+        GlassCard(
+            shape = RoundedCornerShape(18.dp),
             modifier = Modifier.fillMaxWidth()
         ) {
             Column(

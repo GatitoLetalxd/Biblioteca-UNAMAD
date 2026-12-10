@@ -75,6 +75,28 @@ export class SolicitudesService {
       throw new AppError('No hay ejemplares físicos disponibles en estante actualmente', 400);
     }
 
+    const solicitudDuplicada = await prisma.solicitudPrestamo.count({
+      where: {
+        usuarioId,
+        libroId: validated.libroId,
+        estado: EstadoSolicitud.PENDIENTE
+      }
+    });
+    if (solicitudDuplicada > 0) {
+      throw new AppError('Ya tienes una solicitud pendiente para este libro.', 409);
+    }
+
+    const prestamoActivoMismoLibro = await prisma.prestamo.count({
+      where: {
+        usuarioId,
+        libroId: validated.libroId,
+        estado: { in: [EstadoPrestamo.ACTIVO, EstadoPrestamo.VENCIDO] }
+      }
+    });
+    if (prestamoActivoMismoLibro > 0) {
+      throw new AppError('Ya tienes un ejemplar de este libro en préstamo activo.', 409);
+    }
+
     // 4. Obtener datos del estudiante
     const estudiante = await prisma.usuario.findUnique({
       where: { id: usuarioId }
@@ -194,31 +216,69 @@ export class SolicitudesService {
       throw new AppError(`La solicitud ya fue procesada anteriormente (Estado: ${solicitud.estado})`, 400);
     }
 
+    if (solicitud.libro.formato === FormatoLibro.DIGITAL) {
+      throw new AppError('Este libro es 100% digital y no requiere préstamo físico.', 400);
+    }
+
+    const multasPendientes = await prisma.multa.count({
+      where: {
+        usuarioId: solicitud.usuarioId,
+        estado: 'PENDIENTE'
+      }
+    });
+    if (multasPendientes > 0) {
+      throw new AppError('No se puede aprobar: el estudiante tiene multas pendientes de pago.', 403);
+    }
+
+    const now = new Date();
+    const prestamosVencidos = await prisma.prestamo.count({
+      where: {
+        usuarioId: solicitud.usuarioId,
+        OR: [
+          { estado: EstadoPrestamo.VENCIDO },
+          {
+            estado: EstadoPrestamo.ACTIVO,
+            fechaDevolucionEstimada: { lt: now }
+          }
+        ]
+      }
+    });
+    if (prestamosVencidos > 0) {
+      throw new AppError('No se puede aprobar: el estudiante tiene préstamos vencidos sin devolver.', 403);
+    }
+
     if (solicitud.libro.ejemplaresDisponibles <= 0) {
       throw new AppError('No hay ejemplares disponibles en estante para aprobar este préstamo', 400);
     }
 
-    const now = new Date();
     const dayMillis = 24 * 60 * 60 * 1000;
     const fechaEstimada = new Date(now.getTime() + solicitud.diasSolicitados * dayMillis);
 
     // Transacción atómica
     return prisma.$transaction(async (tx) => {
-      // 1. Actualizar solicitud
-      const solicitudActualizada = await tx.solicitudPrestamo.update({
-        where: { id: solicitudId },
+      // 1. Actualizar solicitud de forma condicional evitando doble aprobación
+      const solicitudUpdate = await tx.solicitudPrestamo.updateMany({
+        where: { id: solicitudId, estado: EstadoSolicitud.PENDIENTE },
         data: {
           estado: EstadoSolicitud.APROBADA,
           fechaRespuesta: now
         }
       });
+      if (solicitudUpdate.count === 0) {
+        throw new AppError('La solicitud ya fue procesada anteriormente', 400);
+      }
 
-      // 2. Decrementar stock físico disponible
-      await tx.libro.update({
-        where: { id: solicitud.libroId },
-        data: {
-          ejemplaresDisponibles: { decrement: 1 }
-        }
+      // 2. Decrementar stock físico disponible de forma atómica
+      const stockResult = await tx.libro.updateMany({
+        where: { id: solicitud.libroId, ejemplaresDisponibles: { gt: 0 } },
+        data: { ejemplaresDisponibles: { decrement: 1 } }
+      });
+      if (stockResult.count === 0) {
+        throw new AppError('No hay ejemplares disponibles en estante para aprobar este préstamo', 400);
+      }
+
+      const solicitudActualizada = await tx.solicitudPrestamo.findUniqueOrThrow({
+        where: { id: solicitudId }
       });
 
       // 3. Crear el préstamo formal

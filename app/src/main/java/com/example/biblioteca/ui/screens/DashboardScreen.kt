@@ -1,8 +1,7 @@
 package com.example.biblioteca.ui.screens
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -21,26 +20,20 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.MenuBook
 import androidx.compose.material.icons.filled.Assessment
-import androidx.compose.material.icons.filled.Bookmark
 import androidx.compose.material.icons.filled.CheckCircle
-import androidx.compose.material.icons.filled.Dns
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Inventory2
 import androidx.compose.material.icons.filled.ManageAccounts
 import androidx.compose.material.icons.filled.MonetizationOn
 import androidx.compose.material.icons.filled.PendingActions
 import androidx.compose.material.icons.filled.PictureAsPdf
-import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.SwapHoriz
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
@@ -52,14 +45,18 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.biblioteca.R
+import com.example.biblioteca.ui.components.BibliotecaBrandLogo
+import com.example.biblioteca.ui.components.BrandLogoStyle
+import com.example.biblioteca.ui.components.GlassCard
+import com.example.biblioteca.ui.components.ImageHeroBanner
 import com.example.biblioteca.ui.components.StatMetricCard
-import com.example.biblioteca.ui.theme.AmberAccent
 
 
 import com.example.biblioteca.ui.viewmodel.BibliotecaViewModel
@@ -69,8 +66,6 @@ import java.util.Locale
 @Composable
 fun DashboardScreen(
     viewModel: BibliotecaViewModel,
-    onNavigateToCatalogo: () -> Unit,
-    onNavigateToPrestamos: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val stats by viewModel.estadisticas.collectAsState()
@@ -93,54 +88,60 @@ fun DashboardScreen(
                 .padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-        // Banner Hero Institucional UNAMAD
-        Card(
-            shape = RoundedCornerShape(20.dp),
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
-            border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.4f)),
-            elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
-            modifier = Modifier.fillMaxWidth()
+        // Banner Hero Institucional UNAMAD con fotografía arquitectónica
+        ImageHeroBanner(
+            imageRes = R.drawable.banner_dashboard_hero,
+            contentDescription = "Biblioteca Central UNAMAD",
+            minHeight = 156.dp,
+            shape = RoundedCornerShape(22.dp)
         ) {
             Column(
-                modifier = Modifier.padding(20.dp)
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(20.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
+                Surface(
+                    shape = RoundedCornerShape(50),
+                    color = Color.White.copy(alpha = 0.16f)
+                ) {
+                    Text(
+                        text = "Gestión Bibliotecaria · Tiempo Real",
+                        color = Color(0xFFA7F3D0),
+                        fontSize = 10.sp,
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                    )
+                }
+
                 Row(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Surface(
-                        shape = CircleShape,
-                        color = MaterialTheme.colorScheme.surface,
-                        modifier = Modifier.size(46.dp)
-                    ) {
-                        Box(contentAlignment = Alignment.Center) {
-                            Image(
-                                painter = painterResource(id = R.drawable.logo_biblioteca),
-                                contentDescription = "Logo UNAMAD",
-                                modifier = Modifier.size(34.dp)
-                            )
-                        }
-                    }
+                    BibliotecaBrandLogo(
+                        size = 48.dp,
+                        style = BrandLogoStyle.Badge,
+                        contentDescription = "Logo UNAMAD"
+                    )
                     Spacer(modifier = Modifier.width(12.dp))
                     Column {
                         Text(
                             text = "Biblioteca Central UNAMAD",
                             style = MaterialTheme.typography.titleLarge,
                             fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.onSurface
+                            color = Color.White
                         )
                         Text(
                             text = "Universidad Nacional Amazónica de Madre de Dios",
                             style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                            color = Color(0xFFD1E5E0)
                         )
                     }
                 }
 
-                Spacer(modifier = Modifier.height(14.dp))
                 Text(
                     text = "Sistema Integral de Gestión Bibliotecaria, Catálogo Digital y Control de Circulación.",
                     style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = Color.White.copy(alpha = 0.86f),
                     lineHeight = 20.sp
                 )
             }
@@ -173,7 +174,7 @@ fun DashboardScreen(
                 valor = "${stats.totalDisponiblesFisicos}/${stats.totalEjemplaresFisicos}",
                 subtitulo = "Disponibles para sala/préstamo",
                 icon = Icons.Default.Inventory2,
-                iconTint = Color(0xFF0284C7),
+                iconTint = MaterialTheme.colorScheme.secondary,
                 modifier = Modifier.weight(1f)
             )
         }
@@ -187,7 +188,7 @@ fun DashboardScreen(
                 valor = stats.totalLibrosDigitales.toString(),
                 subtitulo = "Acceso abierto / PDF",
                 icon = Icons.Default.PictureAsPdf,
-                iconTint = Color(0xFF7C3AED),
+                iconTint = MaterialTheme.colorScheme.tertiary,
                 modifier = Modifier.weight(1f)
             )
 
@@ -196,7 +197,7 @@ fun DashboardScreen(
                 valor = stats.prestamosActivos.toString(),
                 subtitulo = if (stats.prestamosVencidos > 0) "${stats.prestamosVencidos} vencido(s)" else "Al día",
                 icon = if (stats.prestamosVencidos > 0) Icons.Default.Warning else Icons.Default.SwapHoriz,
-                iconTint = if (stats.prestamosVencidos > 0) Color(0xFFDC2626) else AmberAccent,
+                iconTint = if (stats.prestamosVencidos > 0) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.secondary,
                 modifier = Modifier.weight(1f)
             )
         }
@@ -210,7 +211,7 @@ fun DashboardScreen(
                 valor = stats.solicitudesPendientes.toString(),
                 subtitulo = if (stats.solicitudesPendientes > 0) "Pendientes por autorizar" else "Al día",
                 icon = Icons.Default.PendingActions,
-                iconTint = AmberAccent,
+                iconTint = MaterialTheme.colorScheme.tertiary,
                 modifier = Modifier.weight(1f)
             )
 
@@ -219,7 +220,7 @@ fun DashboardScreen(
                 valor = "S/. ${String.format(Locale.US, "%.2f", stats.totalMontoMultasPendientes)}",
                 subtitulo = "${stats.totalMultasPendientesCount} pendiente(s)",
                 icon = Icons.Default.MonetizationOn,
-                iconTint = if (stats.totalMultasPendientesCount > 0) Color(0xFFDC2626) else MaterialTheme.colorScheme.primary,
+                iconTint = if (stats.totalMultasPendientesCount > 0) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary,
                 modifier = Modifier.weight(1f)
             )
         }
@@ -237,65 +238,29 @@ fun DashboardScreen(
             )
         }
 
-        // Tarjeta de Acciones Rápidas
-        Card(
-            shape = RoundedCornerShape(16.dp),
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
-            modifier = Modifier
-                .fillMaxWidth()
-                .border(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.3f), RoundedCornerShape(16.dp))
+        // Tarjeta Glass de Acciones de Gestión
+        GlassCard(
+            shape = RoundedCornerShape(18.dp),
+            modifier = Modifier.fillMaxWidth()
         ) {
             Column(
                 modifier = Modifier.padding(16.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 Text(
-                    text = "Acciones Rápidas",
+                    text = "Acciones de Gestión",
                     style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.onSurface
                 )
 
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    Button(
-                        onClick = { viewModel.abrirDialogoNuevoLibro(null) },
-                        modifier = Modifier.weight(1f),
-                        shape = RoundedCornerShape(10.dp),
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = MaterialTheme.colorScheme.primary,
-                            contentColor = MaterialTheme.colorScheme.onPrimary
-                        )
-                    ) {
-                        Icon(imageVector = Icons.Default.Bookmark, contentDescription = null, modifier = Modifier.size(16.dp))
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Text("Nuevo Libro", fontSize = 12.sp)
-                    }
-
-                    Button(
-                        onClick = { viewModel.abrirDialogoPrestamo(null) },
-                        modifier = Modifier.weight(1f),
-                        shape = RoundedCornerShape(10.dp),
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = AmberAccent,
-                            contentColor = Color(0xFF1C1917)
-                        )
-                    ) {
-                        Icon(imageVector = Icons.Default.SwapHoriz, contentDescription = null, modifier = Modifier.size(16.dp))
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Text("Prestar", fontSize = 12.sp)
-                    }
-                }
-
                 Button(
                     onClick = { viewModel.abrirGestionMultasDialog() },
                     modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(10.dp),
+                    shape = RoundedCornerShape(12.dp),
                     colors = ButtonDefaults.buttonColors(
-                        containerColor = Color(0xFFD97706),
-                        contentColor = Color.White
+                        containerColor = if (stats.totalMultasPendientesCount > 0) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.secondary,
+                        contentColor = if (stats.totalMultasPendientesCount > 0) MaterialTheme.colorScheme.onError else MaterialTheme.colorScheme.onSecondary
                     )
                 ) {
                     Icon(imageVector = Icons.Default.MonetizationOn, contentDescription = null, modifier = Modifier.size(16.dp))
@@ -308,30 +273,12 @@ fun DashboardScreen(
                 }
 
                 Button(
-                    onClick = { viewModel.abrirPanelInventario() },
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(10.dp),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = Color(0xFF0369A1),
-                        contentColor = Color.White
-                    )
-                ) {
-                    Icon(imageVector = Icons.Default.Dns, contentDescription = null, modifier = Modifier.size(16.dp))
-                    Spacer(modifier = Modifier.width(6.dp))
-                    Text(
-                        text = "Base de Datos de Inventario y Lectores",
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.Bold
-                    )
-                }
-
-                Button(
                     onClick = { viewModel.abrirReportesDialog() },
                     modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(10.dp),
+                    shape = RoundedCornerShape(12.dp),
                     colors = ButtonDefaults.buttonColors(
-                        containerColor = MaterialTheme.colorScheme.secondary,
-                        contentColor = MaterialTheme.colorScheme.onSecondary
+                        containerColor = MaterialTheme.colorScheme.tertiary,
+                        contentColor = MaterialTheme.colorScheme.onTertiary
                     )
                 ) {
                     Icon(imageVector = Icons.Default.Assessment, contentDescription = null, modifier = Modifier.size(16.dp))
@@ -347,7 +294,7 @@ fun DashboardScreen(
                     Button(
                         onClick = { viewModel.abrirGestionUsuariosAdmin() },
                         modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(10.dp),
+                        shape = RoundedCornerShape(12.dp),
                         colors = ButtonDefaults.buttonColors(
                             containerColor = MaterialTheme.colorScheme.primary,
                             contentColor = MaterialTheme.colorScheme.onPrimary
@@ -360,57 +307,47 @@ fun DashboardScreen(
                         )
                         Spacer(modifier = Modifier.width(6.dp))
                         Text(
-                            text = "Gestión de Accesos y Restablecimiento",
+                            text = "Gestión de Personal y Accesos",
                             fontSize = 12.sp,
                             fontWeight = FontWeight.Bold
                         )
                     }
                 }
-
-                OutlinedButton(
-                    onClick = { viewModel.recargarDatosDemo() },
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(10.dp)
-                ) {
-                    Icon(imageVector = Icons.Default.Refresh, contentDescription = null, modifier = Modifier.size(16.dp))
-                    Spacer(modifier = Modifier.width(6.dp))
-                    Text("Recargar Datos de Prueba UNAMAD", fontSize = 12.sp)
-                }
             }
         }
 
-        // Tarjeta de Información y Normas
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clip(RoundedCornerShape(12.dp))
-                .background(MaterialTheme.colorScheme.surface)
-                .border(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.25f), RoundedCornerShape(12.dp))
-                .padding(12.dp),
-            verticalAlignment = Alignment.Top
+        // Tarjeta Glass de Información y Normas
+        GlassCard(
+            shape = RoundedCornerShape(14.dp),
+            modifier = Modifier.fillMaxWidth()
         ) {
-            Icon(
-                imageVector = Icons.Default.Info,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.primary,
-                modifier = Modifier
-                    .size(20.dp)
-                    .padding(top = 2.dp)
-            )
-            Spacer(modifier = Modifier.width(10.dp))
-            Column {
-                Text(
-                    text = "Reglamento del Servicio Bibliotecario",
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.onSurface
+            Row(
+                modifier = Modifier.padding(14.dp),
+                verticalAlignment = Alignment.Top
+            ) {
+                Icon(
+                    imageVector = Icons.Default.Info,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier
+                        .size(20.dp)
+                        .padding(top = 2.dp)
                 )
-                Text(
-                    text = "• Plazo general de préstamo domiciliario: 7 días calendario.\n• Los recursos en formato digital están habilitados para visualización sin límite de stock.",
-                    fontSize = 11.sp,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    lineHeight = 16.sp
-                )
+                Spacer(modifier = Modifier.width(10.dp))
+                Column {
+                    Text(
+                        text = "Reglamento del Servicio Bibliotecario",
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                    Text(
+                        text = "• Plazo general de préstamo domiciliario: 7 días calendario.\n• Los recursos en formato digital están habilitados para visualización sin límite de stock.",
+                        fontSize = 11.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        lineHeight = 16.sp
+                    )
+                }
             }
         }
 

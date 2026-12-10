@@ -141,6 +141,14 @@ interface LibroDao {
 
     @Query("SELECT id FROM libros")
     suspend fun getAllLibroIds(): List<Long>
+
+    @Query("""
+        DELETE FROM libros
+        WHERE id NOT IN (:remoteIds)
+          AND id NOT IN (SELECT DISTINCT libroId FROM prestamos)
+          AND id NOT IN (SELECT DISTINCT libroId FROM solicitudes_prestamo)
+    """)
+    suspend fun deleteRemovedLibrosSafely(remoteIds: List<Long>)
 }
 
 @Dao
@@ -204,6 +212,12 @@ interface PrestamoDao {
 
     @Query("SELECT COUNT(*) FROM prestamos WHERE codigoLector = :codigo AND (estado = 'VENCIDO' OR (estado = 'ACTIVO' AND fechaDevolucionEstimada < :now))")
     suspend fun countPrestamosVencidosDirect(codigo: String, now: Long): Int
+
+    @Query("SELECT COUNT(*) FROM prestamos WHERE codigoLector = :codigo AND libroId = :libroId AND estado != 'DEVUELTO'")
+    suspend fun countPrestamoActivoLibroDirect(codigo: String, libroId: Long): Int
+
+    @Query("DELETE FROM prestamos")
+    suspend fun deleteAllPrestamos()
 }
 
 @Dao
@@ -270,6 +284,12 @@ interface SolicitudPrestamoDao {
 
     @Query("SELECT COUNT(*) FROM solicitudes_prestamo")
     suspend fun getCountDirect(): Int
+
+    @Query("SELECT COUNT(*) FROM solicitudes_prestamo WHERE codigoEstudiante = :codigo AND libroId = :libroId AND estado = 'PENDIENTE'")
+    suspend fun countSolicitudPendienteLibroDirect(codigo: String, libroId: Long): Int
+
+    @Query("DELETE FROM solicitudes_prestamo")
+    suspend fun deleteAllSolicitudes()
 }
 
 @Dao
@@ -315,5 +335,8 @@ interface MultaDao {
 
     @Query("SELECT COUNT(*) FROM multas")
     suspend fun getCountDirect(): Int
+
+    @Query("DELETE FROM multas")
+    suspend fun deleteAllMultas()
 }
 

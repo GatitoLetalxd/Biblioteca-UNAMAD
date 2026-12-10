@@ -27,14 +27,13 @@ import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.PrimaryTabRow
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Tab
@@ -45,7 +44,6 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
@@ -53,9 +51,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.biblioteca.ui.components.EmptyStateView
+import com.example.biblioteca.ui.components.GlassCard
 import com.example.biblioteca.model.EstadoSolicitud
 import com.example.biblioteca.model.SolicitudPrestamo
-import com.example.biblioteca.ui.theme.AmberAccent
 import com.example.biblioteca.ui.theme.StatusAvailableBg
 import com.example.biblioteca.ui.theme.StatusAvailableText
 import com.example.biblioteca.ui.theme.StatusLoanBg
@@ -92,7 +90,7 @@ fun GestionSolicitudesScreen(
             // Pestañas (Pendientes vs Historial)
             PrimaryTabRow(
                 selectedTabIndex = uiState.pestanaSeleccionada,
-                containerColor = MaterialTheme.colorScheme.surface,
+                containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.72f),
                 contentColor = MaterialTheme.colorScheme.primary
             ) {
                 Tab(
@@ -152,7 +150,13 @@ fun GestionSolicitudesScreen(
                     }
                 },
                 singleLine = true,
-                shape = RoundedCornerShape(14.dp)
+                shape = RoundedCornerShape(14.dp),
+                colors = OutlinedTextFieldDefaults.colors(
+                    focusedBorderColor = MaterialTheme.colorScheme.primary,
+                    unfocusedBorderColor = MaterialTheme.colorScheme.outline.copy(alpha = 0.5f),
+                    focusedContainerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.82f),
+                    unfocusedContainerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.70f)
+                )
             )
 
             val listaMostrar = if (uiState.pestanaSeleccionada == 0) uiState.solicitudesPendientes else uiState.historialSolicitudes
@@ -202,24 +206,15 @@ fun SolicitudLibrarianCard(
     val fechaSolicitudStr = dateFormat.format(Date(solicitud.fechaSolicitud))
     val isPendiente = solicitud.estado == EstadoSolicitud.PENDIENTE
 
-    Card(
-        shape = RoundedCornerShape(16.dp),
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceVariant
-        ),
-        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
-        modifier = modifier
-            .fillMaxWidth()
-            .border(
-                width = 1.dp,
-                color = when (solicitud.estado) {
-                    EstadoSolicitud.PENDIENTE -> AmberAccent.copy(alpha = 0.5f)
-                    EstadoSolicitud.APROBADA -> Color(0xFF10B981).copy(alpha = 0.4f)
-                    EstadoSolicitud.RECHAZADA -> MaterialTheme.colorScheme.error.copy(alpha = 0.4f)
-                    EstadoSolicitud.CANCELADA -> MaterialTheme.colorScheme.outline.copy(alpha = 0.3f)
-                },
-                shape = RoundedCornerShape(16.dp)
-            )
+    GlassCard(
+        shape = RoundedCornerShape(18.dp),
+        borderColorOverride = when (solicitud.estado) {
+            EstadoSolicitud.PENDIENTE -> MaterialTheme.colorScheme.secondary.copy(alpha = 0.55f)
+            EstadoSolicitud.APROBADA -> MaterialTheme.colorScheme.primary.copy(alpha = 0.45f)
+            EstadoSolicitud.RECHAZADA -> MaterialTheme.colorScheme.error.copy(alpha = 0.45f)
+            EstadoSolicitud.CANCELADA -> MaterialTheme.colorScheme.outline.copy(alpha = 0.30f)
+        },
+        modifier = modifier.fillMaxWidth()
     ) {
         Column(modifier = Modifier.padding(16.dp)) {
             // Encabezado: Título del Libro + Badge de Estado

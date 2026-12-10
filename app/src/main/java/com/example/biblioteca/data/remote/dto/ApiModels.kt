@@ -115,6 +115,17 @@ data class AdminUpdateEmailRequest(
     @SerializedName("nuevoEmail") val nuevoEmail: String
 )
 
+data class CrearPersonalRequest(
+    @SerializedName("codigo") val codigo: String,
+    @SerializedName("password") val password: String,
+    @SerializedName("nombre") val nombre: String,
+    @SerializedName("apellido") val apellido: String,
+    @SerializedName("carreraOArea") val carreraOArea: String,
+    @SerializedName("telefono") val telefono: String? = null,
+    @SerializedName("email") val email: String,
+    @SerializedName("rol") val rol: String
+)
+
 // ---------------------------------------------------------------------
 // LIBROS Y CATÁLOGO
 // ---------------------------------------------------------------------
@@ -202,6 +213,11 @@ data class LibroRemoteSimpleDto(
     @SerializedName("ejemplaresTotales") val ejemplaresTotales: Int? = null
 )
 
+data class AprobarSolicitudResponseData(
+    @SerializedName("solicitud") val solicitud: SolicitudRemoteDto,
+    @SerializedName("prestamo") val prestamo: PrestamoRemoteDto
+)
+
 // ---------------------------------------------------------------------
 // PRÉSTAMOS Y CIRCULACIÓN
 // ---------------------------------------------------------------------
@@ -275,117 +291,4 @@ data class MultasListResponse(
     @SerializedName("totalRegistros") val totalRegistros: Int,
     @SerializedName("totalMonto") val totalMonto: Double,
     @SerializedName("multas") val multas: List<MultaRemoteDto>
-)
-
-// ---------------------------------------------------------------------
-// REPORTES Y DASHBOARD
-// ---------------------------------------------------------------------
-
-data class DashboardRemoteData(
-    @SerializedName("totalTitulos") val totalTitulos: Int,
-    @SerializedName("ejemplaresFisicos") val ejemplaresFisicos: EjemplaresFisicosDto,
-    @SerializedName("librosDigitales") val librosDigitales: Int,
-    @SerializedName("prestamos") val prestamos: PrestamosStatsDto,
-    @SerializedName("solicitudesPendientes") val solicitudesPendientes: Int,
-    @SerializedName("multasPendientes") val multasPendientes: MultasStatsDto
-)
-
-data class EjemplaresFisicosDto(
-    @SerializedName("totales") val totales: Int,
-    @SerializedName("enEstante") val enEstante: Int,
-    @SerializedName("enManosDeLectores") val enManosDeLectores: Int
-)
-
-data class PrestamosStatsDto(
-    @SerializedName("activos") val activos: Int,
-    @SerializedName("vencidos") val vencidos: Int,
-    @SerializedName("alDia") val alDia: Int,
-    @SerializedName("historicoDevueltos") val historicoDevueltos: Int
-)
-
-data class MultasStatsDto(
-    @SerializedName("cantidad") val cantidad: Int,
-    @SerializedName("montoTotal") val montoTotal: Double
-)
-
-data class InventarioLectoresRemoteData(
-    @SerializedName("metricas") val metricas: InventarioMetricasDto,
-    @SerializedName("libros") val libros: List<LibroConLectoresDto>,
-    @SerializedName("lectoresEnPosesion") val lectoresEnPosesion: List<LectorEnPosesionDto>
-)
-
-data class InventarioMetricasDto(
-    @SerializedName("totalTitulos") val totalTitulos: Int,
-    @SerializedName("totalEjemplaresFisicos") val totalEjemplaresFisicos: Int,
-    @SerializedName("totalEnEstante") val totalEnEstante: Int,
-    @SerializedName("totalEnLectores") val totalEnLectores: Int
-)
-
-data class LibroConLectoresDto(
-    @SerializedName("id") val id: Long,
-    @SerializedName("titulo") val titulo: String,
-    @SerializedName("autor") val autor: String,
-    @SerializedName("categoria") val categoria: String,
-    @SerializedName("isbn") val isbn: String,
-    @SerializedName("formato") val formato: String,
-    @SerializedName("ejemplaresTotales") val ejemplaresTotales: Int,
-    @SerializedName("ejemplaresDisponibles") val ejemplaresDisponibles: Int,
-    @SerializedName("ubicacion") val ubicacion: String,
-    @SerializedName("portadaUrl") val portadaUrl: String? = null,
-    @SerializedName("ejemplaresPrestados") val ejemplaresPrestados: Int,
-    @SerializedName("enPosesionDeLectores") val enPosesionDeLectores: Boolean,
-    @SerializedName("lectoresActivos") val lectoresActivos: List<LectorActivoDto>
-)
-
-data class LectorActivoDto(
-    @SerializedName("prestamoId") val prestamoId: Long,
-    @SerializedName("nombreLector") val nombreLector: String,
-    @SerializedName("codigoLector") val codigoLector: String,
-    @SerializedName("carrera") val carrera: String,
-    @SerializedName("telefono") val telefono: String,
-    @SerializedName("fechaPrestamo") val fechaPrestamo: String,
-    @SerializedName("fechaDevolucionEstimada") val fechaDevolucionEstimada: String,
-    @SerializedName("esVencido") val esVencido: Boolean
-)
-
-data class LectorEnPosesionDto(
-    @SerializedName("prestamoId") val prestamoId: Long,
-    @SerializedName("nombreLector") val nombreLector: String,
-    @SerializedName("codigoLector") val codigoLector: String,
-    @SerializedName("carrera") val carrera: String,
-    @SerializedName("telefono") val telefono: String,
-    @SerializedName("libroId") val libroId: Long,
-    @SerializedName("tituloLibro") val tituloLibro: String,
-    @SerializedName("autorLibro") val autorLibro: String,
-    @SerializedName("fechaPrestamo") val fechaPrestamo: String,
-    @SerializedName("fechaDevolucionEstimada") val fechaDevolucionEstimada: String,
-    @SerializedName("esVencido") val esVencido: Boolean
-)
-
-data class ReporteInstitucionalRemoteData(
-    @SerializedName("tasaDevolucionATiempo") val tasaDevolucionATiempo: Float,
-    @SerializedName("totalPrestamosHistoricos") val totalPrestamosHistoricos: Int,
-    @SerializedName("recaudacionMultas") val recaudacionMultas: RecaudacionMultasDto,
-    @SerializedName("topLibros") val topLibros: List<TopLibroDto>,
-    @SerializedName("topCarreras") val topCarreras: List<TopCarreraDto>
-)
-
-data class RecaudacionMultasDto(
-    @SerializedName("totalRecaudado") val totalRecaudado: Double,
-    @SerializedName("totalCondonado") val totalCondonado: Double
-)
-
-data class TopLibroDto(
-    @SerializedName("libroId") val libroId: Long,
-    @SerializedName("titulo") val titulo: String,
-    @SerializedName("autor") val autor: String,
-    @SerializedName("categoria") val categoria: String,
-    @SerializedName("portadaUrl") val portadaUrl: String? = null,
-    @SerializedName("totalPrestamos") val totalPrestamos: Int
-)
-
-data class TopCarreraDto(
-    @SerializedName("carrera") val carrera: String,
-    @SerializedName("totalPrestamos") val totalPrestamos: Int,
-    @SerializedName("porcentaje") val porcentaje: Float
 )

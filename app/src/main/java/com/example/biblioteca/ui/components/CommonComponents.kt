@@ -94,7 +94,6 @@ import com.example.biblioteca.model.EstadoPrestamo
 import com.example.biblioteca.model.FormatoLibro
 import com.example.biblioteca.model.Libro
 import com.example.biblioteca.model.Prestamo
-import com.example.biblioteca.ui.theme.AmberAccent
 import com.example.biblioteca.ui.theme.LocalAdaptiveStatusColors
 import com.example.biblioteca.ui.theme.StatusAvailableBg
 import com.example.biblioteca.ui.theme.StatusAvailableText
@@ -188,7 +187,7 @@ fun BookCoverImage(
                     listOf(Color(0xFF4C0519), Color(0xFF881337), Color(0xFFBE123C)) // Borgoña / Vino editorial
                 }
                 categoria.contains("Cuentos", true) || categoria.contains("Narrativa", true) -> {
-                    listOf(Color(0xFF451A03), Color(0xFF92400E), Color(0xFFD97706)) // Ámbar / Cuero clásico
+                    listOf(Color(0xFF083344), Color(0xFF0E7490), Color(0xFF06B6D4)) // Teal-Cian profundo
                 }
                 else -> {
                     listOf(Color(0xFF1E1B4B), Color(0xFF3730A3), Color(0xFF4F46E5)) // Índigo académico
@@ -230,7 +229,7 @@ fun BookCoverImage(
                     Spacer(modifier = Modifier.width(2.dp))
                     Text(
                         text = "UNAMAD",
-                        color = Color(0xFFFDE68A),
+                        color = Color(0xFFA7F3D0),
                         fontSize = 7.sp,
                         fontWeight = FontWeight.Black,
                         letterSpacing = 0.5.sp
@@ -245,7 +244,7 @@ fun BookCoverImage(
                     fontWeight = FontWeight.Bold,
                     lineHeight = 11.sp,
                     textAlign = TextAlign.Center,
-                    maxLines = 4,
+                    maxLines = 3,
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier
                         .fillMaxWidth()
@@ -295,28 +294,19 @@ fun BookCard(
     onEditarClick: () -> Unit,
     onEliminarClick: () -> Unit,
     modifier: Modifier = Modifier,
-    esBibliotecario: Boolean = true
+    esBibliotecario: Boolean = true,
+    prestamosActivos: List<Prestamo> = emptyList()
 ) {
     var expandido by remember { mutableStateOf(false) }
 
     val statusColors = LocalAdaptiveStatusColors.current
 
-    Card(
-        shape = RoundedCornerShape(16.dp),
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceVariant
-        ),
-        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
+    GlassCard(
+        shape = RoundedCornerShape(18.dp),
+        onClick = { expandido = !expandido },
         modifier = modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(16.dp))
-            .clickable { expandido = !expandido }
             .animateContentSize()
-            .border(
-                width = 1.dp,
-                color = MaterialTheme.colorScheme.outline.copy(alpha = 0.4f),
-                shape = RoundedCornerShape(16.dp)
-            )
     ) {
         Column(
             modifier = Modifier.padding(16.dp)
@@ -463,6 +453,22 @@ fun BookCard(
                                 fontSize = 11.sp,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
+                        }
+                        if (esBibliotecario && prestamosActivos.isNotEmpty()) {
+                            Spacer(modifier = Modifier.height(4.dp))
+                            Text(
+                                text = "En posesión de (${prestamosActivos.size}):",
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.primary
+                            )
+                            prestamosActivos.forEach { p ->
+                                Text(
+                                    text = "• ${p.nombreLector} (${p.codigoLector})",
+                                    fontSize = 11.sp,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
                         }
                     }
                 }
@@ -630,20 +636,10 @@ fun LoanCard(
 
     val statusColors = LocalAdaptiveStatusColors.current
 
-    Card(
-        shape = RoundedCornerShape(16.dp),
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceVariant
-        ),
-        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
-        modifier = modifier
-            .fillMaxWidth()
-            .border(
-                width = 1.dp,
-                color = if (isVencido) MaterialTheme.colorScheme.error.copy(alpha = 0.5f)
-                else MaterialTheme.colorScheme.outline.copy(alpha = 0.4f),
-                shape = RoundedCornerShape(16.dp)
-            )
+    GlassCard(
+        shape = RoundedCornerShape(18.dp),
+        borderColorOverride = if (isVencido) MaterialTheme.colorScheme.error.copy(alpha = 0.55f) else null,
+        modifier = modifier.fillMaxWidth()
     ) {
         Column(
             modifier = Modifier.padding(16.dp)
@@ -788,8 +784,8 @@ fun LoanCard(
                         modifier = Modifier.fillMaxWidth(),
                         shape = RoundedCornerShape(10.dp),
                         colors = ButtonDefaults.buttonColors(
-                            containerColor = if (isVencido) AmberAccent else MaterialTheme.colorScheme.primary,
-                            contentColor = if (isVencido) Color.Black else MaterialTheme.colorScheme.onPrimary
+                            containerColor = if (isVencido) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary,
+                            contentColor = if (isVencido) MaterialTheme.colorScheme.onError else MaterialTheme.colorScheme.onPrimary
                         )
                     ) {
                         Icon(
@@ -907,19 +903,9 @@ fun StatMetricCard(
     iconTint: Color,
     modifier: Modifier = Modifier
 ) {
-    val statusColors = LocalAdaptiveStatusColors.current
-
-    Card(
-        shape = RoundedCornerShape(16.dp),
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceVariant
-        ),
-        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
-        modifier = modifier.border(
-            width = 1.dp,
-            color = MaterialTheme.colorScheme.outline.copy(alpha = 0.3f),
-            shape = RoundedCornerShape(16.dp)
-        )
+    GlassCard(
+        shape = RoundedCornerShape(18.dp),
+        modifier = modifier
     ) {
         Column(
             modifier = Modifier.padding(14.dp)
@@ -1185,7 +1171,7 @@ fun ConnectivityStatusBanner(
         }
     } else if (isOnline == false) {
         Surface(
-            color = AmberAccent.copy(alpha = 0.15f),
+            color = StatusLoanBg,
             modifier = modifier.fillMaxWidth()
         ) {
             Row(
@@ -1199,7 +1185,7 @@ fun ConnectivityStatusBanner(
                     Icon(
                         imageVector = Icons.Default.CloudOff,
                         contentDescription = null,
-                        tint = AmberAccent,
+                        tint = StatusLoanText,
                         modifier = Modifier.size(14.dp)
                     )
                     Spacer(modifier = Modifier.width(8.dp))
@@ -1207,7 +1193,7 @@ fun ConnectivityStatusBanner(
                         text = "Modo Local Offline · Catálogo sincronizado en caché",
                         fontSize = 11.sp,
                         fontWeight = FontWeight.Medium,
-                        color = MaterialTheme.colorScheme.onSurface
+                        color = StatusLoanText
                     )
                 }
                 Text(

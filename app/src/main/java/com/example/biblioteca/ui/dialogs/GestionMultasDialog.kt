@@ -1,6 +1,7 @@
 package com.example.biblioteca.ui.dialogs
 
 import androidx.compose.foundation.border
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -14,6 +15,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Checklist
@@ -24,9 +26,11 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.PrimaryTabRow
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Tab
@@ -36,6 +40,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -47,7 +52,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.biblioteca.model.EstadoMulta
 import com.example.biblioteca.model.Multa
-import com.example.biblioteca.ui.theme.AmberAccent
 import com.example.biblioteca.ui.theme.StatusAvailableBg
 import com.example.biblioteca.ui.theme.StatusAvailableText
 import com.example.biblioteca.ui.theme.StatusLoanBg
@@ -66,6 +70,7 @@ fun GestionMultasDialog(
 ) {
     val multasUiState by viewModel.multasUiState.collectAsState()
     var tabSeleccionada by remember { mutableIntStateOf(0) }
+    var multaParaCondonar by remember { mutableStateOf<Multa?>(null) }
 
     val listaMostrar = if (tabSeleccionada == 0) multasUiState.multasPendientes else multasUiState.historialMultas
 
@@ -76,7 +81,7 @@ fun GestionMultasDialog(
                 Icon(
                     imageVector = Icons.Default.MonetizationOn,
                     contentDescription = null,
-                    tint = AmberAccent,
+                    tint = MaterialTheme.colorScheme.secondary,
                     modifier = Modifier.size(24.dp)
                 )
                 Spacer(modifier = Modifier.width(8.dp))
@@ -215,7 +220,7 @@ fun GestionMultasDialog(
                             MultaCard(
                                 multa = multa,
                                 onCobrar = { viewModel.cobrarMulta(multa) },
-                                onCondonar = { viewModel.condonarMulta(multa, "Condonación académica autorizada") }
+                                onCondonar = { multaParaCondonar = multa }
                             )
                         }
                     }
@@ -225,6 +230,135 @@ fun GestionMultasDialog(
         confirmButton = {
             TextButton(onClick = onDismiss) {
                 Text("Cerrar", fontWeight = FontWeight.Bold)
+            }
+        }
+    )
+
+    multaParaCondonar?.let { target ->
+        CondonarMultaSubDialog(
+            multa = target,
+            onDismiss = { multaParaCondonar = null },
+            onConfirmar = { motivo ->
+                viewModel.condonarMulta(target, motivo)
+                multaParaCondonar = null
+            }
+        )
+    }
+}
+
+@Composable
+private fun CondonarMultaSubDialog(
+    multa: Multa,
+    onDismiss: () -> Unit,
+    onConfirmar: (motivo: String) -> Unit
+) {
+    var motivo by remember { mutableStateOf("") }
+    var errorMsg by remember { mutableStateOf<String?>(null) }
+    val motivosRapidos = listOf(
+        "Resolución de Dirección",
+        "Error administrativo en fecha",
+        "Justificación médica / académica"
+    )
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = {
+            Text(
+                text = "Condonar Multa",
+                fontWeight = FontWeight.Bold,
+                fontSize = 17.sp
+            )
+        },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Card(
+                    shape = RoundedCornerShape(10.dp),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(modifier = Modifier.padding(10.dp)) {
+                        Text(
+                            text = multa.tituloLibro,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 12.sp,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        Text(
+                            text = "${multa.nombreEstudiante} (${multa.codigoEstudiante})",
+                            fontSize = 11.sp,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        Text(
+                            text = "Monto a condonar: S/. ${String.format(Locale.US, "%.2f", multa.montoTotal)}",
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.primary
+                        )
+                    }
+                }
+
+                if (errorMsg != null) {
+                    Text(
+                        text = errorMsg!!,
+                        color = MaterialTheme.colorScheme.error,
+                        fontSize = 12.sp
+                    )
+                }
+
+                Text(
+                    text = "Selecciona o escribe el motivo obligatorio:",
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.SemiBold
+                )
+
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    motivosRapidos.forEach { opcion ->
+                        FilterChip(
+                            selected = motivo == opcion,
+                            onClick = { motivo = opcion; errorMsg = null },
+                            label = { Text(opcion, fontSize = 11.sp) }
+                        )
+                    }
+                }
+
+                OutlinedTextField(
+                    value = motivo,
+                    onValueChange = { motivo = it; errorMsg = null },
+                    label = { Text("Motivo o resolución *") },
+                    placeholder = { Text("Mínimo 4 caracteres...") },
+                    shape = RoundedCornerShape(10.dp),
+                    maxLines = 3,
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
+        },
+        confirmButton = {
+            Button(
+                onClick = {
+                    val clean = motivo.trim()
+                    if (clean.length < 4) {
+                        errorMsg = "Ingresa un motivo válido de al menos 4 caracteres"
+                        return@Button
+                    }
+                    onConfirmar(clean)
+                },
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = MaterialTheme.colorScheme.primary,
+                    contentColor = MaterialTheme.colorScheme.onPrimary
+                )
+            ) {
+                Text("Confirmar Condonación", fontWeight = FontWeight.Bold)
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text("Cancelar")
             }
         }
     )
@@ -253,7 +387,7 @@ fun MultaCard(
                 width = 1.dp,
                 color = when (multa.estado) {
                     EstadoMulta.PENDIENTE -> MaterialTheme.colorScheme.error.copy(alpha = 0.5f)
-                    EstadoMulta.PAGADA -> Color(0xFF10B981).copy(alpha = 0.4f)
+                    EstadoMulta.PAGADA -> MaterialTheme.colorScheme.primary.copy(alpha = 0.4f)
                     EstadoMulta.CONDONADA -> MaterialTheme.colorScheme.outline.copy(alpha = 0.3f)
                 },
                 shape = RoundedCornerShape(12.dp)

@@ -20,9 +20,6 @@ interface BibliotecaApiService {
         @Body request: LoginRequest
     ): Response<ApiResponse<AuthDataResponse>>
 
-    @GET("auth/me")
-    suspend fun getMe(): Response<ApiResponse<UsuarioRemoteDto>>
-
     @POST("auth/forgot-password")
     suspend fun forgotPassword(
         @Body request: ForgotPasswordRequest
@@ -57,6 +54,11 @@ interface BibliotecaApiService {
     // ADMINISTRACIÓN DE ACCESOS Y USUARIOS
     // -----------------------------------------------------------------
 
+    @POST("admin/usuarios")
+    suspend fun crearPersonalAdmin(
+        @Body request: CrearPersonalRequest
+    ): Response<ApiResponse<UsuarioRemoteDto>>
+
     @GET("admin/usuarios/buscar")
     suspend fun buscarUsuariosAdmin(
         @Query("q") query: String? = null
@@ -86,14 +88,6 @@ interface BibliotecaApiService {
         @Query("page") page: Int? = 1,
         @Query("limit") limit: Int? = 100
     ): Response<ApiResponse<LibroListResponse>>
-
-    @GET("libros/categorias")
-    suspend fun getCategorias(): Response<ApiResponse<List<String>>>
-
-    @GET("libros/{id}")
-    suspend fun getLibroById(
-        @Path("id") id: Long
-    ): Response<ApiResponse<LibroRemoteDto>>
 
     @POST("libros/manual")
     suspend fun crearLibroManual(
@@ -131,7 +125,7 @@ interface BibliotecaApiService {
     @PUT("solicitudes/{id}/aprobar")
     suspend fun aprobarSolicitud(
         @Path("id") id: Long
-    ): Response<ApiResponse<Any>>
+    ): Response<ApiResponse<AprobarSolicitudResponseData>>
 
     @PUT("solicitudes/{id}/rechazar")
     suspend fun rechazarSolicitud(
@@ -188,17 +182,4 @@ interface BibliotecaApiService {
         @Path("id") id: Long,
         @Body request: CondonarRequest
     ): Response<ApiResponse<Any>>
-
-    // -----------------------------------------------------------------
-    // REPORTES Y DASHBOARD
-    // -----------------------------------------------------------------
-
-    @GET("reportes/dashboard")
-    suspend fun getDashboard(): Response<ApiResponse<DashboardRemoteData>>
-
-    @GET("reportes/inventario-lectores")
-    suspend fun getInventarioLectores(): Response<ApiResponse<InventarioLectoresRemoteData>>
-
-    @GET("reportes/institucional")
-    suspend fun getReporteInstitucional(): Response<ApiResponse<ReporteInstitucionalRemoteData>>
 }
