@@ -8,21 +8,34 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Alignment
@@ -33,10 +46,16 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import com.example.biblioteca.R
 import com.example.biblioteca.ui.theme.LocalIsDarkTheme
 
@@ -416,6 +435,276 @@ fun BibliotecaBrandLogo(
                         Modifier
                             .fillMaxSize()
                             .padding(size * 0.17f)
+                    )
+                }
+            }
+        }
+    }
+}
+
+/**
+ * Near-fullscreen frosted container shell for administrative dialogs (Multas, Reportes, Personal).
+ * Bypasses Material AlertDialog's narrow width limit while guaranteeing legible Dark/Light contrast.
+ */
+@Composable
+fun AdminExpandedDialogShell(
+    title: String,
+    subtitle: String,
+    icon: ImageVector,
+    accentColor: Color,
+    onDismiss: () -> Unit,
+    footerInfo: String? = null,
+    content: @Composable ColumnScope.() -> Unit
+) {
+    val isDark = LocalIsDarkTheme.current
+    val shellColor = if (isDark) Color(0xFF0C1322) else Color(0xFFF6FAF9)
+    val rimColors = if (isDark) {
+        listOf(
+            Color.White.copy(alpha = 0.18f),
+            Color(0xFF60A5FA).copy(alpha = 0.12f),
+            Color.White.copy(alpha = 0.06f)
+        )
+    } else {
+        listOf(
+            Color.White.copy(alpha = 0.96f),
+            Color(0xFFCBD5E1).copy(alpha = 0.60f),
+            Color(0xFF94A3B8).copy(alpha = 0.30f)
+        )
+    }
+    val dividerColor = MaterialTheme.colorScheme.outline.copy(alpha = 0.25f)
+
+    Dialog(
+        onDismissRequest = onDismiss,
+        properties = DialogProperties(
+            usePlatformDefaultWidth = false,
+            decorFitsSystemWindows = true
+        )
+    ) {
+        Surface(
+            modifier = Modifier
+                .fillMaxWidth(0.95f)
+                .fillMaxHeight(0.92f),
+            shape = RoundedCornerShape(26.dp),
+            shadowElevation = 20.dp,
+            color = shellColor,
+            border = BorderStroke(1.dp, Brush.linearGradient(colors = rimColors))
+        ) {
+            CompositionLocalProvider(
+                LocalContentColor provides MaterialTheme.colorScheme.onSurface
+            ) {
+                Column(modifier = Modifier.fillMaxSize()) {
+                    // Header bar
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 18.dp, vertical = 16.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Surface(
+                            shape = RoundedCornerShape(14.dp),
+                            color = accentColor.copy(alpha = if (isDark) 0.18f else 0.12f),
+                            border = BorderStroke(1.dp, accentColor.copy(alpha = 0.30f)),
+                            modifier = Modifier.size(44.dp)
+                        ) {
+                            Box(contentAlignment = Alignment.Center) {
+                                Icon(
+                                    imageVector = icon,
+                                    contentDescription = null,
+                                    tint = accentColor,
+                                    modifier = Modifier.size(24.dp)
+                                )
+                            }
+                        }
+
+                        Spacer(modifier = Modifier.width(12.dp))
+
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = title,
+                                fontSize = 19.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                            Text(
+                                text = subtitle,
+                                fontSize = 13.sp,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+
+                        Spacer(modifier = Modifier.width(8.dp))
+
+                        Surface(
+                            shape = CircleShape,
+                            color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.7f),
+                            modifier = Modifier.size(38.dp)
+                        ) {
+                            IconButton(onClick = onDismiss) {
+                                Icon(
+                                    imageVector = Icons.Default.Close,
+                                    contentDescription = "Cerrar",
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.size(20.dp)
+                                )
+                            }
+                        }
+                    }
+
+                    HorizontalDivider(color = dividerColor)
+
+                    // Scrollable / weighted body slot
+                    Column(
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp, vertical = 14.dp),
+                        content = content
+                    )
+
+                    HorizontalDivider(color = dividerColor)
+
+                    // Footer bar
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 18.dp, vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        if (footerInfo != null) {
+                            Text(
+                                text = footerInfo,
+                                fontSize = 12.sp,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.weight(1f)
+                            )
+                        } else {
+                            Spacer(modifier = Modifier.weight(1f))
+                        }
+
+                        TextButton(onClick = onDismiss) {
+                            Text(
+                                text = "Cerrar",
+                                fontSize = 14.sp,
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+/**
+ * Wide form sub-dialog shell replacing narrow Material AlertDialogs for nested admin forms.
+ */
+@Composable
+fun AdminFormSubDialogShell(
+    title: String,
+    subtitle: String? = null,
+    onDismiss: () -> Unit,
+    dismissEnabled: Boolean = true,
+    actions: @Composable RowScope.() -> Unit,
+    content: @Composable ColumnScope.() -> Unit
+) {
+    val isDark = LocalIsDarkTheme.current
+    val shellColor = if (isDark) Color(0xFF0C1322) else Color(0xFFF6FAF9)
+    val rimColors = if (isDark) {
+        listOf(
+            Color.White.copy(alpha = 0.18f),
+            Color(0xFF60A5FA).copy(alpha = 0.12f),
+            Color.White.copy(alpha = 0.06f)
+        )
+    } else {
+        listOf(
+            Color.White.copy(alpha = 0.96f),
+            Color(0xFFCBD5E1).copy(alpha = 0.60f),
+            Color(0xFF94A3B8).copy(alpha = 0.30f)
+        )
+    }
+    val dividerColor = MaterialTheme.colorScheme.outline.copy(alpha = 0.25f)
+
+    Dialog(
+        onDismissRequest = { if (dismissEnabled) onDismiss() },
+        properties = DialogProperties(
+            usePlatformDefaultWidth = false,
+            decorFitsSystemWindows = true
+        )
+    ) {
+        Surface(
+            modifier = Modifier.fillMaxWidth(0.93f),
+            shape = RoundedCornerShape(24.dp),
+            shadowElevation = 20.dp,
+            color = shellColor,
+            border = BorderStroke(1.dp, Brush.linearGradient(colors = rimColors))
+        ) {
+            CompositionLocalProvider(
+                LocalContentColor provides MaterialTheme.colorScheme.onSurface
+            ) {
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 18.dp, vertical = 14.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = title,
+                                fontSize = 18.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                            if (!subtitle.isNullOrBlank()) {
+                                Text(
+                                    text = subtitle,
+                                    fontSize = 12.sp,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    maxLines = 2,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                        }
+
+                        Spacer(modifier = Modifier.width(8.dp))
+
+                        IconButton(
+                            onClick = { if (dismissEnabled) onDismiss() },
+                            enabled = dismissEnabled
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Close,
+                                contentDescription = "Cerrar",
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+
+                    HorizontalDivider(color = dividerColor)
+
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 18.dp, vertical = 14.dp),
+                        content = content
+                    )
+
+                    HorizontalDivider(color = dividerColor)
+
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp, vertical = 12.dp),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.End),
+                        verticalAlignment = Alignment.CenterVertically,
+                        content = actions
                     )
                 }
             }
