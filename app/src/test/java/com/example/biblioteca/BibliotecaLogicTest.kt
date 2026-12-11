@@ -3,6 +3,8 @@ package com.example.biblioteca
 import com.example.biblioteca.data.local.entity.LibroEntity
 import com.example.biblioteca.data.local.entity.PrestamoEntity
 import com.example.biblioteca.data.local.entity.UsuarioEntity
+import com.example.biblioteca.data.remote.RealtimeEventClient
+import com.example.biblioteca.data.remote.RealtimeScope
 import com.example.biblioteca.data.repository.BibliotecaRepository
 import com.example.biblioteca.util.PasswordHasher
 import com.example.biblioteca.util.PdfUrlResolver
@@ -17,6 +19,7 @@ import com.example.biblioteca.ui.viewmodel.unaccent
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -262,5 +265,35 @@ class BibliotecaLogicTest {
 
         val candidatos = libros.filter { it.formato != FormatoLibro.DIGITAL && it.ejemplaresDisponibles > 0 }
         assertEquals(listOf(3L, 4L), candidatos.map { it.id })
+    }
+
+    @Test
+    fun testParseSseRealtimeEventValidAndInvalid() {
+        val ev1 = RealtimeEventClient.parseEventData("""{"scope":"solicitudes","action":"created","entityId":42}""")
+        assertNotNull(ev1)
+        assertEquals(RealtimeScope.SOLICITUDES, ev1!!.scope)
+        assertEquals("created", ev1.action)
+        assertEquals(42, ev1.entityId)
+
+        val ev2 = RealtimeEventClient.parseEventData("""{"scope":"LIBROS","extraField":true}""")
+        assertNotNull(ev2)
+        assertEquals(RealtimeScope.LIBROS, ev2!!.scope)
+        assertEquals("sync", ev2.action)
+        assertNull(ev2.entityId)
+
+        assertNull(RealtimeEventClient.parseEventData(""))
+        assertNull(RealtimeEventClient.parseEventData("not-json"))
+        assertNull(RealtimeEventClient.parseEventData("""{"scope":"desconocido"}"""))
+    }
+
+    @Test
+    fun testRealtimeReconnectBackoffCap() {
+        assertEquals(2_000L, RealtimeEventClient.calculateBackoffMs(-1))
+        assertEquals(2_000L, RealtimeEventClient.calculateBackoffMs(0))
+        assertEquals(4_000L, RealtimeEventClient.calculateBackoffMs(1))
+        assertEquals(8_000L, RealtimeEventClient.calculateBackoffMs(2))
+        assertEquals(15_000L, RealtimeEventClient.calculateBackoffMs(3))
+        assertEquals(30_000L, RealtimeEventClient.calculateBackoffMs(4))
+        assertEquals(30_000L, RealtimeEventClient.calculateBackoffMs(12))
     }
 }

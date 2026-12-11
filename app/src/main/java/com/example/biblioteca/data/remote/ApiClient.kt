@@ -16,6 +16,7 @@ object ApiClient {
 
     private var sessionManager: SessionManager? = null
     private var apiServiceInstance: BibliotecaApiService? = null
+    private var realtimeClientInstance: OkHttpClient? = null
 
     fun initialize(sessionManager: SessionManager) {
         this.sessionManager = sessionManager
@@ -61,5 +62,17 @@ object ApiClient {
             apiServiceInstance = retrofit.create(BibliotecaApiService::class.java)
         }
         return apiServiceInstance!!
+    }
+
+    fun getRealtimeOkHttpClient(): OkHttpClient {
+        if (realtimeClientInstance == null) {
+            realtimeClientInstance = OkHttpClient.Builder()
+                .connectTimeout(15, TimeUnit.SECONDS)
+                .readTimeout(0, TimeUnit.SECONDS)
+                .writeTimeout(15, TimeUnit.SECONDS)
+                .pingInterval(25, TimeUnit.SECONDS)
+                .build()
+        }
+        return realtimeClientInstance!!
     }
 }

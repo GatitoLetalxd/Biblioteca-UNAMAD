@@ -1,6 +1,7 @@
 import { prisma } from '../config/prisma';
 import { EstadoMulta } from '@prisma/client';
 import { AppError } from '../middlewares/error.middleware';
+import { realtimeBroker } from '../utils/realtime';
 
 export class MultasService {
   /**
@@ -102,7 +103,7 @@ export class MultasService {
       throw new AppError('Esta multa fue condonada anteriormente y no puede cobrarse', 400);
     }
 
-    return prisma.multa.update({
+    const updated = await prisma.multa.update({
       where: { id: multaId },
       data: {
         estado: EstadoMulta.PAGADA,
@@ -112,6 +113,8 @@ export class MultasService {
           : 'Cobrado en ventanilla de biblioteca.'
       }
     });
+    realtimeBroker.emitToStaffAndUser(multa.usuarioId, 'multas', 'cobrada', updated.id);
+    return updated;
   }
 
   /**
@@ -138,7 +141,7 @@ export class MultasService {
       throw new AppError('No se puede condonar una multa que ya fue cobrada y registrada como pagada', 400);
     }
 
-    return prisma.multa.update({
+    const updated = await prisma.multa.update({
       where: { id: multaId },
       data: {
         estado: EstadoMulta.CONDONADA,
@@ -146,5 +149,7 @@ export class MultasService {
         observaciones: `Condonación autorizada por administración. Motivo: ${motivo.trim()}`
       }
     });
+    realtimeBroker.emitToStaffAndUser(multa.usuarioId, 'multas', 'condonada', updated.id);
+    return updated;
   }
 }

@@ -1,6 +1,7 @@
 import app from './app';
 import { env } from './config/env';
 import { prisma } from './config/prisma';
+import { realtimeBroker } from './utils/realtime';
 
 const PORT = env.PORT;
 
@@ -23,6 +24,7 @@ async function startServer() {
     // Cierre ordenado (Graceful Shutdown)
     const shutdown = async (signal: string) => {
       console.log(`\n🛑 Recibida señal ${signal}. Cerrando servidor de forma segura...`);
+      realtimeBroker.closeAll();
       server.close(async () => {
         await prisma.$disconnect();
         console.log('🔌 Conexión con PostgreSQL cerrada. Servidor detenido.');

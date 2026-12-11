@@ -4,6 +4,8 @@ import android.util.Patterns
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
+import com.example.biblioteca.data.remote.RealtimeEventClient
+import com.example.biblioteca.data.remote.RealtimeScope
 import com.example.biblioteca.data.remote.dto.AdminResetPasswordResponseData
 import com.example.biblioteca.data.repository.BibliotecaRepository
 import com.example.biblioteca.model.BibliotecaStats
@@ -24,7 +26,9 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChangedBy
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
@@ -146,12 +150,18 @@ class BibliotecaViewModel(
     private val _themeMode = MutableStateFlow(repository.obtenerThemeMode())
     val themeMode: StateFlow<ThemeMode> = _themeMode.asStateFlow()
 
+    private val realtimeClient = RealtimeEventClient()
+    private val _isAppInForeground = MutableStateFlow(true)
+    @Volatile
+    private var lastForegroundSyncMs: Long = 0L
+
     fun cambiarThemeMode(mode: ThemeMode) {
         _themeMode.value = mode
         repository.guardarThemeMode(mode)
     }
 
     init {
+        lastForegroundSyncMs = System.currentTimeMillis()
         viewModelScope.launch(Dispatchers.IO) {
             val synced = repository.verificarYPrecargarDatos()
             _isOnline.value = synced
@@ -160,8 +170,58 @@ class BibliotecaViewModel(
             _usuarioActual.value = sesion
             if (synced && sesion != null) {
                 repository.sincronizarDatosOperativos(sesion)
+                lastForegroundSyncMs = System.currentTimeMillis()
             }
         }
+        observarTiempoReal()
+    }
+
+    private fun observarTiempoReal() {
+        viewModelScope.launch(Dispatchers.IO) {
+            combine(_usuarioActual, _isAppInForeground) { user, inForeground ->
+                if (inForeground) user else null
+            }
+                .distinctUntilChangedBy { it?.id }
+                .collectLatest { activeUser ->
+                    if (activeUser == null) return@collectLatest
+                    var lastHandledMs = 0L
+                    var lastHandledScope: RealtimeScope? = null
+
+                    realtimeClient.observeEvents { repository.obtenerAuthToken() }
+                        .collect { event ->
+                            val now = System.currentTimeMillis()
+                            if (now - lastHandledMs < 250L && lastHandledScope == event.scope) {
+                                return@collect
+                            }
+                            lastHandledMs = now
+                            lastHandledScope = event.scope
+                            val result = repository.sincronizarPorScope(event.scope, activeUser)
+                            if (result.isSuccess) {
+                                _isOnline.value = true
+                                lastForegroundSyncMs = System.currentTimeMillis()
+                            }
+                        }
+                }
+        }
+    }
+
+    fun onAppForeground() {
+        _isAppInForeground.value = true
+        val user = _usuarioActual.value ?: return
+        val now = System.currentTimeMillis()
+        if (now - lastForegroundSyncMs >= 4_000L) {
+            lastForegroundSyncMs = now
+            viewModelScope.launch(Dispatchers.IO) {
+                val result = repository.sincronizarPorScope(RealtimeScope.ALL, user)
+                if (result.isSuccess) {
+                    _isOnline.value = true
+                }
+            }
+        }
+    }
+
+    fun onAppBackground() {
+        _isAppInForeground.value = false
     }
 
     fun onLoginCodigoChange(newCodigo: String) {
@@ -303,6 +363,7 @@ class BibliotecaViewModel(
                 onSuccess = { count ->
                     _usuarioActual.value?.let { repository.sincronizarDatosOperativos(it) }
                     _isOnline.value = true
+                    lastForegroundSyncMs = System.currentTimeMillis()
                     _mensajeNotificacion.value = "Sincronización completa: $count libros actualizados con el servidor."
                 },
                 onFailure = { error ->
@@ -335,6 +396,7 @@ class BibliotecaViewModel(
             result.fold(
                 onSuccess = { usuario ->
                     _usuarioActual.value = usuario
+                    lastForegroundSyncMs = System.currentTimeMillis()
                     _loginUiState.value = LoginUiState()
                     _mensajeNotificacion.value = "¡Bienvenido, ${usuario.nombreCompleto}!"
                 },

@@ -15,6 +15,7 @@ import com.example.biblioteca.data.local.entity.SolicitudPrestamoEntity
 import com.example.biblioteca.data.local.entity.UsuarioEntity
 import com.example.biblioteca.data.local.session.SessionManager
 import com.example.biblioteca.data.remote.ApiClient
+import com.example.biblioteca.data.remote.RealtimeScope
 import com.example.biblioteca.data.remote.api.BibliotecaApiService
 import com.example.biblioteca.data.remote.dto.*
 import com.example.biblioteca.model.BibliotecaStats
@@ -38,6 +39,8 @@ import com.google.gson.Gson
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import java.text.SimpleDateFormat
 import java.util.Locale
 
@@ -51,6 +54,7 @@ class BibliotecaRepository(
     private val apiService: BibliotecaApiService = ApiClient.getApiService()
 ) {
     private val gson = Gson()
+    private val syncMutex = Mutex()
 
     sealed class GoogleLoginResult {
         data class Authenticated(val usuario: Usuario) : GoogleLoginResult()
@@ -539,6 +543,8 @@ class BibliotecaRepository(
         return usuarioDao.getUsuarioByCodigo(codigo.trim())?.toDomain()
     }
 
+    fun obtenerAuthToken(): String? = sessionManager.getAuthToken()
+
     fun cerrarSesion() {
         sessionManager.cerrarSesion()
     }
@@ -560,7 +566,11 @@ class BibliotecaRepository(
     /**
      * Sincroniza todo el catálogo paginado del backend en VPS con la base de datos Room local.
      */
-    suspend fun sincronizarLibros(): Result<Int> {
+    suspend fun sincronizarLibros(): Result<Int> = syncMutex.withLock {
+        sincronizarLibrosInternal()
+    }
+
+    private suspend fun sincronizarLibrosInternal(): Result<Int> {
         try {
             val remoteBooks = mutableListOf<LibroRemoteDto>()
             var page = 1
@@ -651,7 +661,31 @@ class BibliotecaRepository(
     /**
      * Sincroniza y reconcilia solicitudes, préstamos y multas desde el VPS según el rol autenticado.
      */
-    suspend fun sincronizarDatosOperativos(usuario: Usuario): Result<Unit> {
+    suspend fun sincronizarDatosOperativos(usuario: Usuario): Result<Unit> = syncMutex.withLock {
+        sincronizarDatosOperativosInternal(usuario)
+    }
+
+    /**
+     * Sincronización selectiva disparada por eventos SSE en tiempo real o retorno a primer plano.
+     */
+    suspend fun sincronizarPorScope(scope: RealtimeScope, usuario: Usuario): Result<Unit> = syncMutex.withLock {
+        when (scope) {
+            RealtimeScope.LIBROS -> sincronizarLibrosInternal().map { Unit }
+            RealtimeScope.SOLICITUDES,
+            RealtimeScope.PRESTAMOS,
+            RealtimeScope.MULTAS -> sincronizarDatosOperativosInternal(usuario)
+            RealtimeScope.ALL -> {
+                val librosRes = sincronizarLibrosInternal()
+                val opRes = sincronizarDatosOperativosInternal(usuario)
+                if (librosRes.isSuccess && opRes.isSuccess) Result.success(Unit)
+                else opRes.exceptionOrNull()?.let { Result.failure(it) }
+                    ?: librosRes.exceptionOrNull()?.let { Result.failure(it) }
+                    ?: Result.failure(Exception("No se pudo sincronizar"))
+            }
+        }
+    }
+
+    private suspend fun sincronizarDatosOperativosInternal(usuario: Usuario): Result<Unit> {
         if (sessionManager.getAuthToken().isNullOrBlank()) {
             return Result.failure(Exception("No hay token JWT activo para sincronizar datos operativos"))
         }

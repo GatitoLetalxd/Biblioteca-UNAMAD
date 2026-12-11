@@ -6,6 +6,7 @@ import solicitudesRoutes from './solicitudes.routes';
 import prestamosRoutes from './prestamos.routes';
 import multasRoutes from './multas.routes';
 import reportesRoutes from './reportes.routes';
+import eventsRoutes from './events.routes';
 
 const router = Router();
 
@@ -17,6 +18,7 @@ router.use('/solicitudes', solicitudesRoutes);
 router.use('/prestamos', prestamosRoutes);
 router.use('/multas', multasRoutes);
 router.use('/reportes', reportesRoutes);
+router.use('/events', eventsRoutes);
 
 // Endpoint de verificación de salud (Health Check)
 router.get('/health', (_req, res) => {

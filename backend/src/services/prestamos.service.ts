@@ -2,6 +2,7 @@ import { prisma } from '../config/prisma';
 import { EstadoPrestamo, FormatoLibro, EstadoMulta, RolUsuario } from '@prisma/client';
 import { AppError } from '../middlewares/error.middleware';
 import { env } from '../config/env';
+import { realtimeBroker } from '../utils/realtime';
 import { z } from 'zod';
 
 export const crearPrestamoDirectoSchema = z.object({
@@ -200,7 +201,7 @@ export class PrestamosService {
     const dayMillis = 24 * 60 * 60 * 1000;
     const fechaEstimada = new Date(now.getTime() + validated.diasPrestamo * dayMillis);
 
-    return prisma.$transaction(async (tx) => {
+    const created = await prisma.$transaction(async (tx) => {
       // Decrementar stock atómicamente evitando sobreventa
       const stockResult = await tx.libro.updateMany({
         where: { id: libro.id, ejemplaresDisponibles: { gt: 0 } },
@@ -225,6 +226,8 @@ export class PrestamosService {
         }
       });
     });
+    realtimeBroker.emitStockAndOperational(usuario.id, 'prestamo_creado', created.id);
+    return created;
   }
 
   /**
@@ -251,7 +254,7 @@ export class PrestamosService {
     const now = new Date();
     const isOverdue = now > prestamo.fechaDevolucionEstimada;
 
-    return prisma.$transaction(async (tx) => {
+    const result = await prisma.$transaction(async (tx) => {
       // 1. Marcar préstamo como DEVUELTO
       const prestamoActualizado = await tx.prestamo.update({
         where: { id: prestamoId },
@@ -329,5 +332,7 @@ export class PrestamosService {
         mensaje
       };
     });
+    realtimeBroker.emitStockAndOperational(prestamo.usuarioId, 'prestamo_devuelto', prestamoId);
+    return result;
   }
 }

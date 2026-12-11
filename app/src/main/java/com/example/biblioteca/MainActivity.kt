@@ -11,6 +11,8 @@ import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
 import com.example.biblioteca.data.local.BibliotecaDatabase
 import com.example.biblioteca.data.local.session.SessionManager
 import com.example.biblioteca.data.repository.BibliotecaRepository
@@ -47,6 +49,21 @@ class MainActivity : ComponentActivity() {
         }
 
         setContent {
+            val lifecycleOwner = this@MainActivity
+            DisposableEffect(lifecycleOwner) {
+                val observer = LifecycleEventObserver { _, event ->
+                    when (event) {
+                        Lifecycle.Event.ON_START -> viewModel.onAppForeground()
+                        Lifecycle.Event.ON_STOP -> viewModel.onAppBackground()
+                        else -> Unit
+                    }
+                }
+                lifecycleOwner.lifecycle.addObserver(observer)
+                onDispose {
+                    lifecycleOwner.lifecycle.removeObserver(observer)
+                }
+            }
+
             val currentThemeMode by viewModel.themeMode.collectAsState()
             val usuarioActual by viewModel.usuarioActual.collectAsState()
             val darkTheme = when (currentThemeMode) {

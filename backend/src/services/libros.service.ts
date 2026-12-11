@@ -1,6 +1,7 @@
 import { prisma } from '../config/prisma';
 import { FormatoLibro } from '@prisma/client';
 import { AppError } from '../middlewares/error.middleware';
+import { realtimeBroker } from '../utils/realtime';
 import { z } from 'zod';
 
 export const libroFiltrosSchema = z.object({
@@ -162,7 +163,7 @@ export class LibrosService {
     const formato = parsed.formato || FormatoLibro.DIGITAL;
     const ejemplaresTotales = parsed.ejemplaresTotales ?? 1;
 
-    return prisma.libro.create({
+    const created = await prisma.libro.create({
       data: {
         titulo: parsed.titulo.trim(),
         autor: parsed.autor.trim(),
@@ -180,6 +181,8 @@ export class LibrosService {
         year: parsed.year?.trim() || '2024'
       }
     });
+    realtimeBroker.emitToAll('libros', 'created', created.id);
+    return created;
   }
 
   /**
@@ -203,7 +206,7 @@ export class LibrosService {
     const archivoUrl = validated.archivoUrl?.trim() || '';
     const archivoNombre = validated.archivoNombre?.trim() || '';
 
-    return prisma.libro.create({
+    const created = await prisma.libro.create({
       data: {
         titulo: validated.titulo.trim(),
         autor: validated.autor.trim(),
@@ -222,6 +225,8 @@ export class LibrosService {
         year: validated.year || '2024'
       }
     });
+    realtimeBroker.emitToAll('libros', 'created', created.id);
+    return created;
   }
 
   /**
@@ -249,7 +254,7 @@ export class LibrosService {
       }
     }
 
-    return prisma.libro.update({
+    const updated = await prisma.libro.update({
       where: { id },
       data: {
         titulo: datos.titulo?.trim(),
@@ -269,6 +274,8 @@ export class LibrosService {
         year: datos.year?.trim()
       }
     });
+    realtimeBroker.emitToAll('libros', 'updated', updated.id);
+    return updated;
   }
 
   /**
@@ -289,7 +296,9 @@ export class LibrosService {
       throw new AppError('No se puede eliminar el libro: Existen ejemplares físicos prestados a estudiantes actualmente', 400);
     }
 
-    return prisma.libro.delete({ where: { id } });
+    const deleted = await prisma.libro.delete({ where: { id } });
+    realtimeBroker.emitToAll('libros', 'deleted', deleted.id);
+    return deleted;
   }
 
   /**

@@ -1,6 +1,7 @@
 import { prisma } from '../config/prisma';
 import { EstadoSolicitud, EstadoPrestamo, FormatoLibro } from '@prisma/client';
 import { AppError } from '../middlewares/error.middleware';
+import { realtimeBroker } from '../utils/realtime';
 import { z } from 'zod';
 
 export const crearSolicitudSchema = z.object({
@@ -107,7 +108,7 @@ export class SolicitudesService {
     }
 
     // 5. Crear la solicitud en estado PENDIENTE
-    return prisma.solicitudPrestamo.create({
+    const created = await prisma.solicitudPrestamo.create({
       data: {
         usuarioId,
         libroId: validated.libroId,
@@ -132,6 +133,8 @@ export class SolicitudesService {
         }
       }
     });
+    realtimeBroker.emitToStaffAndUser(usuarioId, 'solicitudes', 'created', created.id);
+    return created;
   }
 
   /**
@@ -255,7 +258,7 @@ export class SolicitudesService {
     const fechaEstimada = new Date(now.getTime() + solicitud.diasSolicitados * dayMillis);
 
     // Transacción atómica
-    return prisma.$transaction(async (tx) => {
+    const result = await prisma.$transaction(async (tx) => {
       // 1. Actualizar solicitud de forma condicional evitando doble aprobación
       const solicitudUpdate = await tx.solicitudPrestamo.updateMany({
         where: { id: solicitudId, estado: EstadoSolicitud.PENDIENTE },
@@ -303,6 +306,8 @@ export class SolicitudesService {
         prestamo: nuevoPrestamo
       };
     });
+    realtimeBroker.emitStockAndOperational(solicitud.usuarioId, 'solicitud_aprobada', solicitudId);
+    return result;
   }
 
   /**
@@ -325,7 +330,7 @@ export class SolicitudesService {
       throw new AppError(`La solicitud ya fue procesada anteriormente (Estado: ${solicitud.estado})`, 400);
     }
 
-    return prisma.solicitudPrestamo.update({
+    const updated = await prisma.solicitudPrestamo.update({
       where: { id: solicitudId },
       data: {
         estado: EstadoSolicitud.RECHAZADA,
@@ -333,6 +338,8 @@ export class SolicitudesService {
         motivoRechazo: motivoRechazo.trim()
       }
     });
+    realtimeBroker.emitToStaffAndUser(updated.usuarioId, 'solicitudes', 'rechazada', updated.id);
+    return updated;
   }
 
   /**
@@ -355,12 +362,14 @@ export class SolicitudesService {
       throw new AppError('Solo se pueden cancelar solicitudes en estado PENDIENTE', 400);
     }
 
-    return prisma.solicitudPrestamo.update({
+    const updated = await prisma.solicitudPrestamo.update({
       where: { id: solicitudId },
       data: {
         estado: EstadoSolicitud.CANCELADA,
         fechaRespuesta: new Date()
       }
     });
+    realtimeBroker.emitToStaffAndUser(usuarioId, 'solicitudes', 'cancelada', updated.id);
+    return updated;
   }
 }
